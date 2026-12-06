@@ -443,6 +443,9 @@ describe('the two PR-Agent stubs', () => {
     expect(blockUnder(haiku, /^ {2}pull_request:\s*$/).join('\n')).not.toMatch(/branches/);
     expect(inputOf(haiku, 'provider')).toBe('anthropic');
     expect(inputOf(haiku, 'base_branches')).toBe('["*"]');
+    // The shared workflow accepts reasoning_effort for the anthropic provider only; the DeepSeek run keeps the default.
+    expect(inputOf(haiku, 'reasoning_effort')).toBe('xhigh');
+    expect(inputOf(go, 'reasoning_effort')).toBeUndefined();
     const goBases = /^ {4}branches: \[([^\]]*)\]$/m
       .exec(go)?.[1]
       ?.split(',')
@@ -451,7 +454,7 @@ describe('the two PR-Agent stubs', () => {
   });
 
   // Persistent mode edits the newest comment that carries pr-agent's marker, whichever PR-Agent
-  // wrote it, so the primary run on dev would rewrite the Haiku run's review and suggestions.
+  // wrote it, so the primary run on dev would rewrite the Haiku run's review.
   it('pr-agent.yml posts new comments instead of editing the latest PR-Agent comment', () => {
     expect(inputOf(go, 'persistent_comments')).toBe('false');
   });
