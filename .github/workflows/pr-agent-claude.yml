@@ -2,7 +2,7 @@
 # SPDX-License-Identifier: MIT
 name: PR Agent (Claude Haiku 5.5)
 
-# 交叉验证用的第二个 PR-Agent：Claude Haiku 5.5（effort high），走 Claude API credit（组织 secret
+# 交叉验证用的第二个 PR-Agent：Claude Haiku 5.5（effort xhigh），走 Claude API credit（组织 secret
 # CLAUDE_API_KEY_FOR_PR_REVIEW），按量计费。本文件只是调用方，其余设置同 pr-agent.yml，都在
 # Synchain-oss/ci-workflows 的 pr-agent.yml 里统一维护。
 # - 与 pr-agent.yml 共用仓库变量 ENABLE_PR_AGENT 开关：不为 'true' 时两个 PR-Agent 都不跑。永远不是必需检查。
@@ -23,9 +23,10 @@ jobs:
       contents: read # 故意不给 contents: write，收窄爆炸半径
       issues: write
       pull-requests: write
-    uses: Synchain-oss/ci-workflows/.github/workflows/pr-agent.yml@070537914c9af4c2742b8fc5c7f63e06daef82ae # v1.3.3
+    uses: Synchain-oss/ci-workflows/.github/workflows/pr-agent.yml@5d411aa54da0f04eb7fd0ded19e804b79c1d7dde # v1.3.4
     with:
       provider: anthropic
+      reasoning_effort: xhigh
       base_branches: '["*"]'
       # = pr-agent.yml 的触发 base（单测比对）
       secondary_on_bases: '["dev"]'
