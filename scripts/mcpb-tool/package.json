@@ -9,6 +9,8 @@
   },
   "overrides": {
     "tmp": "0.2.7",
-    "zod": "4.6.7"
+    "@anthropic-ai/mcpb": {
+      "zod": "4.6.7"
+    }
   }
 }
