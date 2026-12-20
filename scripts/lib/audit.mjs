@@ -21,6 +21,13 @@
 //   by the others.
 // - when the base cannot be read (no merge base, a lockfile that cannot be read or audited), every
 //   advisory counts as new: the gate fails closed and says why.
+// What "the base" is in CI comes from `ci-checks.mjs scope`, so the second rule is stricter on a
+// promotion than on a pull request into dev:
+// - dev -> prod compares with origin/prod. Every build dependency that reached dev since the last
+//   release is part of that change, so an advisory on it blocks the promotion even when dev only
+//   reported it (for example one published after the dependency was merged): fix it on dev first.
+// - a v* tag compares with origin/dev, whose lockfiles the tagged commit normally shares, so only
+//   the runtime rule is left to block there.
 // Everything else is reported in the row's note (CI copies the gates table into the step summary).
 //
 // Known limits, both on the side of caution or left to other checks:
@@ -71,6 +78,28 @@ function severityRank(severity) {
 }
 
 /**
+ * Arguments of npm for one audit report. Nothing that decides the scope is left to the machine's
+ * npm configuration, which could otherwise empty the report without an error: NODE_ENV=production
+ * or an `omit` setting drops devDependencies (the inlined packages with them), and `offline` makes
+ * npm audit print a clean report without asking the registry.
+ * `--package-lock-only`: the report comes from the lockfile alone, the same way for the working
+ * tree and for a base that only exists as a lockfile in a temporary directory.
+ * @param {{ omitDev: boolean }} options
+ * @returns {string[]}
+ */
+export function auditArgs({ omitDev }) {
+  return [
+    'audit',
+    '--json',
+    '--package-lock-only',
+    '--offline=false',
+    '--include=optional',
+    '--include=peer',
+    omitDev ? '--omit=dev' : '--include=dev',
+  ];
+}
+
+/**
  * @typedef {{ key: string, name: string, id: string, severity: string, title: string, url: string,
  *   nodes: string[] }} Advisory
  *   `key` identifies one advisory on one package (`<package> <advisory URL or id>`); `nodes` are the
@@ -99,17 +128,21 @@ export function parseAuditReport(text) {
     typeof report !== 'object' ||
     report.auditReportVersion !== 2 ||
     !report.vulnerabilities ||
-    typeof report.vulnerabilities !== 'object'
+    typeof report.vulnerabilities !== 'object' ||
+    Array.isArray(report.vulnerabilities)
   ) {
     throw new Error('npm audit printed JSON that is not an audit report (auditReportVersion 2)');
   }
   /** @type {Map<string, Advisory>} */
   const advisories = new Map();
   for (const [pkgName, vuln] of Object.entries(report.vulnerabilities)) {
-    const nodes = Array.isArray(vuln?.nodes) ? vuln.nodes.filter((n) => typeof n === 'string') : [];
+    if (!vuln || typeof vuln !== 'object') {
+      throw new Error(`npm audit printed an entry for ${pkgName} that is not an object`);
+    }
+    const nodes = Array.isArray(vuln.nodes) ? vuln.nodes.filter((n) => typeof n === 'string') : [];
     // String entries of `via` name the dependency a package is affected through; the advisory
     // itself is listed (as an object) under the package that has it.
-    for (const via of Array.isArray(vuln?.via) ? vuln.via : []) {
+    for (const via of Array.isArray(vuln.via) ? vuln.via : []) {
       if (!via || typeof via !== 'object') continue;
       const name = typeof via.name === 'string' && via.name ? via.name : pkgName;
       const url = typeof via.url === 'string' ? via.url : '';
@@ -128,6 +161,21 @@ export function parseAuditReport(text) {
     }
   }
   return [...advisories.values()].sort((a, b) => (a.key < b.key ? -1 : a.key > b.key ? 1 : 0));
+}
+
+/**
+ * The advisories of one `npm audit --json` run. npm exits non-zero whenever it finds something, so
+ * the report decides and not the status; but a failing run whose report lists no advisory is not a
+ * clean result, and it throws instead of passing.
+ * @param {{ status: number | null, stdout: string }} run
+ * @returns {Advisory[]}
+ */
+export function parseAuditRun({ status, stdout }) {
+  const advisories = parseAuditReport(stdout);
+  if (status !== 0 && advisories.length === 0) {
+    throw new Error(`npm audit exited with ${status ?? 'no exit status'} but its report lists no advisory`);
+  }
+  return advisories;
 }
 
 /**

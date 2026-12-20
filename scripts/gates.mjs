@@ -45,10 +45,11 @@ import { checkText, loadPatterns } from './check-attribution.mjs';
 import {
   AUDIT_PACKAGES,
   SHIPPING_PACKAGE,
+  auditArgs,
   auditRow,
   auditVerdict,
   findingLabel,
-  parseAuditReport,
+  parseAuditRun,
   readAuditBase,
 } from './lib/audit.mjs';
 import { sizeGate } from './lib/catalog.mjs';
@@ -365,14 +366,10 @@ async function packagePolicy() {
   );
 }
 
-/** `npm audit --json --package-lock-only` in `cwd`, parsed. Throws when npm prints no report. */
+/** `npm audit --json` on the lockfile in `cwd`, parsed. Throws when npm gives no usable report. */
 function npmAuditReport(cwd, { omitDev }) {
-  // --package-lock-only: the report comes from the lockfile alone, the same way for the working
-  // tree and for a base that only exists as a lockfile in a temporary directory.
-  const npm = npmCommand(['audit', '--json', '--package-lock-only', ...(omitDev ? ['--omit=dev'] : [])]);
-  // npm audit exits non-zero whenever it finds something; the report decides, not the status.
-  const { stdout } = runCapture(npm.command, npm.args, { shell: npm.shell, cwd });
-  return parseAuditReport(stdout);
+  const npm = npmCommand(auditArgs({ omitDev }));
+  return parseAuditRun(runCapture(npm.command, npm.args, { shell: npm.shell, cwd }));
 }
 
 /** Lockfile paths (`node_modules/<name>`) of the packages the bundle inlines (bundled in memory). */

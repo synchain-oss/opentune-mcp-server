@@ -12,9 +12,11 @@ import {
   DEV_NEW_BLOCK_LEVEL,
   RUNTIME_BLOCK_LEVEL,
   SHIPPING_PACKAGE,
+  auditArgs,
   auditRow,
   auditVerdict,
   parseAuditReport,
+  parseAuditRun,
   readAuditBase,
   severityAtLeast,
 } from '../../scripts/lib/audit.mjs';
@@ -72,6 +74,9 @@ const ZOD_MODERATE = parseAuditReport(
 const TMP_MODERATE = parseAuditReport(
   report({ tmp: { via: [{ name: 'tmp', severity: 'moderate', ghsa: 'GHSA-tttt-mmmm-tttt' }] } }),
 );
+const ZOD_INFO = parseAuditReport(
+  report({ zod: { via: [{ name: 'zod', severity: 'info', ghsa: 'GHSA-zzzz-iiii-zzzz' }] } }),
+);
 const SHIPPED = { shipped: ['node_modules/zod', 'node_modules/@modelcontextprotocol/server'] };
 
 describe('severityAtLeast', () => {
@@ -123,6 +128,40 @@ describe('parseAuditReport', () => {
     expect(() =>
       parseAuditReport(JSON.stringify({ error: { code: 'ENOLOCK', summary: 'This command requires a lockfile' } })),
     ).toThrow(/npm audit failed: This command requires a lockfile/);
+  });
+});
+
+describe('parseAuditReport and parseAuditRun on malformed reports', () => {
+  const withVulnerabilities = (vulnerabilities: unknown) => JSON.stringify({ auditReportVersion: 2, vulnerabilities });
+
+  it('refuses a list of vulnerabilities and an entry that is not an object', () => {
+    expect(() => parseAuditReport(withVulnerabilities([]))).toThrow(/not an audit report/);
+    expect(() => parseAuditReport(withVulnerabilities({ x: null }))).toThrow(/entry for x that is not an object/);
+  });
+
+  it('a failing run whose report lists no advisory throws; the status is ignored otherwise', () => {
+    const onlyNames = withVulnerabilities({ x: { via: ['y'], nodes: [] } });
+    expect(() => parseAuditRun({ status: 1, stdout: onlyNames })).toThrow(/exited with 1 but .* no advisory/);
+    expect(() => parseAuditRun({ status: null, stdout: report({}) })).toThrow(/no exit status/);
+    expect(parseAuditRun({ status: 0, stdout: report({}) })).toEqual([]);
+    const found = report({ ws: { via: [{ name: 'ws', severity: 'high', ghsa: 'GHSA-aaaa-bbbb-cccc' }] } });
+    expect(parseAuditRun({ status: 1, stdout: found })).toEqual(WS_HIGH);
+  });
+});
+
+describe('auditArgs', () => {
+  it('fixes the scope and the registry lookup instead of leaving them to the npm configuration', () => {
+    const full = auditArgs({ omitDev: false });
+    expect(full).toContain('--include=dev');
+    expect(full).not.toContain('--omit=dev');
+    const runtime = auditArgs({ omitDev: true });
+    expect(runtime).toContain('--omit=dev');
+    expect(runtime).not.toContain('--include=dev');
+    for (const args of [full, runtime]) {
+      expect(args).toEqual(
+        expect.arrayContaining(['--offline=false', '--package-lock-only', '--include=optional', '--include=peer']),
+      );
+    }
   });
 });
 
@@ -235,6 +274,20 @@ describe('auditVerdict', () => {
     ]);
     expect(verdict.reported.map((f) => f.advisory.name)).toEqual(['ws']);
     expect(auditRow(verdict, { packages: ['.'], base: 'origin/dev' }).result).toBe('FAIL');
+  });
+
+  it('a new advisory below low (info) is only reported, for a devDependency and an inlined package', () => {
+    for (const [options, where] of [
+      [{}, 'devDependency'],
+      [SHIPPED, 'runtime (inlined into the bundle)'],
+    ] as const) {
+      const verdict = auditVerdict(
+        [{ dir: '.', runtime: EMPTY, full: ZOD_INFO, base: { state: 'read', full: EMPTY } }],
+        options,
+      );
+      expect(verdict.blocking).toEqual([]);
+      expect(verdict.reported.map((f) => f.why)).toEqual([`${where}, new since the base, below low`]);
+    }
   });
 
   it('another advisory on a package the base already flags counts as new', () => {
