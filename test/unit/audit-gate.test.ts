@@ -9,16 +9,19 @@ import { describe, expect, it } from 'vitest';
 
 import {
   AUDIT_PACKAGES,
+  AUDIT_REGISTRY,
   DEV_NEW_BLOCK_LEVEL,
   RUNTIME_BLOCK_LEVEL,
   SHIPPING_PACKAGE,
   auditArgs,
   auditRow,
   auditVerdict,
+  lockfileProblems,
   parseAuditReport,
   parseAuditRun,
   readAuditBase,
   severityAtLeast,
+  shippedLockPaths,
 } from '../../scripts/lib/audit.mjs';
 
 interface Via {
@@ -128,6 +131,24 @@ describe('parseAuditReport', () => {
     expect(() =>
       parseAuditReport(JSON.stringify({ error: { code: 'ENOLOCK', summary: 'This command requires a lockfile' } })),
     ).toThrow(/npm audit failed: This command requires a lockfile/);
+    // What npm 10 and 11 print when the registry cannot be reached.
+    expect(() =>
+      parseAuditReport(
+        JSON.stringify({ message: 'request to the registry failed', error: { summary: '', detail: '' } }),
+      ),
+    ).toThrow(/npm audit failed: request to the registry failed/);
+  });
+
+  it('keeps the worst severity when an advisory is listed twice', () => {
+    for (const severities of [
+      ['high', 'low'],
+      ['low', 'high'],
+    ]) {
+      const advisories = parseAuditReport(
+        report({ ws: { via: severities.map((severity) => ({ name: 'ws', severity, ghsa: 'GHSA-aaaa-bbbb-cccc' })) } }),
+      );
+      expect(advisories.map((a) => a.severity)).toEqual(['high']);
+    }
   });
 });
 
@@ -139,9 +160,30 @@ describe('parseAuditReport and parseAuditRun on malformed reports', () => {
     expect(() => parseAuditReport(withVulnerabilities({ x: null }))).toThrow(/entry for x that is not an object/);
   });
 
+  // Each entry sits next to one that parses, so skipping it would leave a report that looks complete.
+  it('refuses an entry that cannot be judged instead of skipping it', () => {
+    const url = 'https://github.com/advisories/GHSA-aaaa-bbbb-cccc';
+    const good = { nodes: ['node_modules/ws'], via: [{ name: 'ws', severity: 'high', url }] };
+    const refuse = (zod: unknown) => expect(() => parseAuditReport(withVulnerabilities({ ws: good, zod })));
+    const via = [{ name: 'zod', severity: 'high', url }];
+    for (const nodes of [undefined, [], 'node_modules/zod', [1], ['']]) {
+      refuse({ nodes, via }).toThrow(/entry for zod without the paths of its installs/);
+    }
+    for (const causes of [undefined, [], 'ws']) {
+      refuse({ nodes: ['node_modules/zod'], via: causes }).toThrow(/entry for zod without its advisories/);
+    }
+    for (const cause of ['not-listed', null, 7]) {
+      refuse({ nodes: ['node_modules/zod'], via: [cause] }).toThrow(/zod as affected through .* does not list/);
+    }
+    refuse({ nodes: ['node_modules/zod'], via: [{ name: 'zod', severity: 'high' }] }).toThrow(
+      /advisory for zod without a URL or an id/,
+    );
+    refuse({ nodes: ['node_modules/zod'], via: ['ws'] }).not.toThrow();
+    refuse({ nodes: ['node_modules/zod'], via: [{ name: 'zod', severity: 'high', source: 42 }] }).not.toThrow();
+  });
+
   it('a failing run whose report lists no advisory throws; the status is ignored otherwise', () => {
-    const onlyNames = withVulnerabilities({ x: { via: ['y'], nodes: [] } });
-    expect(() => parseAuditRun({ status: 1, stdout: onlyNames })).toThrow(/exited with 1 but .* no advisory/);
+    expect(() => parseAuditRun({ status: 1, stdout: report({}) })).toThrow(/exited with 1 but .* no advisory/);
     expect(() => parseAuditRun({ status: null, stdout: report({}) })).toThrow(/no exit status/);
     expect(parseAuditRun({ status: 0, stdout: report({}) })).toEqual([]);
     const found = report({ ws: { via: [{ name: 'ws', severity: 'high', ghsa: 'GHSA-aaaa-bbbb-cccc' }] } });
@@ -150,7 +192,8 @@ describe('parseAuditReport and parseAuditRun on malformed reports', () => {
 });
 
 describe('auditArgs', () => {
-  it('fixes the scope and the registry lookup instead of leaving them to the npm configuration', () => {
+  it('fixes the scope and the registry instead of leaving them to the npm configuration', () => {
+    expect(AUDIT_REGISTRY).toBe('https://registry.npmjs.org/');
     const full = auditArgs({ omitDev: false });
     expect(full).toContain('--include=dev');
     expect(full).not.toContain('--omit=dev');
@@ -159,9 +202,45 @@ describe('auditArgs', () => {
     expect(runtime).not.toContain('--include=dev');
     for (const args of [full, runtime]) {
       expect(args).toEqual(
-        expect.arrayContaining(['--offline=false', '--package-lock-only', '--include=optional', '--include=peer']),
+        expect.arrayContaining([
+          '--offline=false',
+          '--registry=https://registry.npmjs.org/',
+          '--package-lock-only',
+          '--include=optional',
+          '--include=peer',
+        ]),
       );
     }
+  });
+});
+
+describe('lockfileProblems', () => {
+  it('accepts the audited packages and refuses a lockfile the gate would not judge', () => {
+    const audited = AUDIT_PACKAGES.map((dir) => (dir === '.' ? 'package-lock.json' : `${dir}/package-lock.json`));
+    expect(lockfileProblems([...audited, 'package.json', 'docs/package-lock.json.md'])).toEqual([]);
+    expect(lockfileProblems([...audited, 'scripts/new-tool/package-lock.json'])).toEqual([
+      'scripts/new-tool/package-lock.json is not audited; add scripts/new-tool to AUDIT_PACKAGES in scripts/lib/audit.mjs',
+    ]);
+    for (const file of ['npm-shrinkwrap.json', 'scripts/mcpb-tool/npm-shrinkwrap.json']) {
+      expect(lockfileProblems([...audited, file])).toEqual([expect.stringContaining(`${file}: npm audits it instead`)]);
+    }
+  });
+});
+
+describe('shippedLockPaths', () => {
+  const lock = { packages: { '': {}, 'node_modules/zod': {}, 'node_modules/@modelcontextprotocol/server': {} } };
+
+  it('returns the inlined packages that the lockfile lists', () => {
+    expect(shippedLockPaths(SHIPPED.shipped, lock)).toEqual(SHIPPED.shipped);
+  });
+
+  it('refuses a path the lockfile does not list, and a bundle that inlines nothing', () => {
+    // The bundle resolved node_modules in a parent directory: no advisory would ever match it.
+    expect(() => shippedLockPaths(['../node_modules/zod', 'node_modules/zod'], lock)).toThrow(
+      /inlines \.\.\/node_modules\/zod, which package-lock\.json does not list/,
+    );
+    expect(() => shippedLockPaths(['node_modules/zod'], {})).toThrow(/does not list/);
+    expect(() => shippedLockPaths([], lock)).toThrow(/inlines no package/);
   });
 });
 
@@ -316,6 +395,13 @@ describe('auditVerdict', () => {
     const row = auditRow(verdict, { packages: ['.'], base: 'origin/dev' });
     expect(row.result).toBe('FAIL');
     expect(row.note).toContain('base unreadable (no merge base with origin/dev)');
+    // Without any advisory there is nothing to count as new: the row passes and still says so.
+    const clean = auditRow(
+      auditVerdict([{ dir: '.', runtime: EMPTY, full: EMPTY, base: { state: 'unreadable', reason: 'no merge base' } }]),
+      { packages: ['.'], base: 'origin/dev' },
+    );
+    expect(clean.result).toBe('PASS');
+    expect(clean.note).toContain('base unreadable (no merge base)');
   });
 
   it('a package that the base does not have counts every advisory as new', () => {

@@ -98,6 +98,11 @@ which has not been verified against a real build. The package version does not c
 - Build and test setup: the unit project of the tests has a time limit of 60 seconds per test (the golden tests passed
   the default 5 seconds on a loaded machine), and the build pins `minimatch` to `11.0.10` through `overrides`, which
   clears the advisory GHSA-g3hv-75wg-m249 that `npm audit` reported for the lint toolchain.
+- The `npm audit` check of the local gates and CI blocks an advisory of high severity or above in what ships (the
+  packages inlined into the bundle included), and any other advisory of low severity or above only when it is new
+  compared with the merge base of the target branch; the ones already there are reported. It now also audits
+  `scripts/mcpb-tool` and `scripts/claude-cli`, which have lockfiles of their own. Before, one advisory anywhere in the
+  development dependencies of the root failed every pull request into `dev`.
 - The description of an undo entry is the text of the undo menu of OpenTune and follows its language: clients must
   not parse it (specification section 15.1, `edit.getHistory`, `undoable`).
 - An export that finds render work still pending, including blocks waiting for a delayed retry, drains it before it

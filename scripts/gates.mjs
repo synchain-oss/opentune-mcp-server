@@ -49,8 +49,10 @@ import {
   auditRow,
   auditVerdict,
   findingLabel,
+  lockfileProblems,
   parseAuditRun,
   readAuditBase,
+  shippedLockPaths,
 } from './lib/audit.mjs';
 import { sizeGate } from './lib/catalog.mjs';
 import { bundledPackageRoots, checkNotices } from './gen-notices.mjs';
@@ -375,7 +377,8 @@ function npmAuditReport(cwd, { omitDev }) {
 /** Lockfile paths (`node_modules/<name>`) of the packages the bundle inlines (bundled in memory). */
 async function shippedPackageRoots() {
   const result = await esbuild.build({ ...(await bundleOptions(ROOT)), write: false });
-  return bundledPackageRoots(result.metafile);
+  const lock = JSON.parse(await fs.readFile(path.join(ROOT, 'package-lock.json'), 'utf8'));
+  return shippedLockPaths(bundledPackageRoots(result.metafile), lock);
 }
 
 /** git and npm for readAuditBase (scripts/lib/audit.mjs) at `mergeBase`. */
@@ -401,6 +404,8 @@ function auditBaseIo(mergeBase) {
 async function audit(base) {
   // Runtime advisories (high and above) always block; everything else blocks only when it is new
   // since the merge base with `base`. The rules and their reasons are in scripts/lib/audit.mjs.
+  const problems = lockfileProblems(await repoFiles());
+  if (problems.length) return { result: 'FAIL', note: summarize(problems) };
   let mergeBase;
   try {
     mergeBase = git(['merge-base', base, 'HEAD']).trim();

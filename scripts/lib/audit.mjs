@@ -30,7 +30,7 @@
 //   the runtime rule is left to block there.
 // Everything else is reported in the row's note (CI copies the gates table into the step summary).
 //
-// Known limits, both on the side of caution or left to other checks:
+// Known limits, on the side of caution or left to other checks:
 // - "new" compares advisories (`<package> <advisory>`), not install paths. A change that pulls in
 //   one more vulnerable copy of a package the base already flags for the same advisory is
 //   reported, not blocked: comparing paths would make every lockfile update that moves a package
@@ -40,6 +40,9 @@
 //   package carries all of the package's vulnerable installs. An advisory that only hits a nested
 //   devDependency copy can therefore count as runtime when the inlined copy of the same package
 //   has another advisory: it may block too much, never too little.
+// - the base is not bundled, so what it inlined is not known. An advisory below RUNTIME_BLOCK_LEVEL
+//   that the base has on a devDependency is still "already there" when the change starts to inline
+//   that package; THIRD-PARTY-NOTICES.md changes in the same pull request and shows it.
 
 /** npm's severities, lowest first. */
 export const SEVERITIES = Object.freeze(['info', 'low', 'moderate', 'high', 'critical']);
@@ -59,6 +62,9 @@ export const AUDIT_PACKAGES = Object.freeze(['.', 'scripts/mcpb-tool', 'scripts/
 
 /** The one package that ships (the bundle and the npm package are built from it). */
 export const SHIPPING_PACKAGE = '.';
+
+/** Where the advisories come from: npm's public registry, which the lockfiles resolve from as well. */
+export const AUDIT_REGISTRY = 'https://registry.npmjs.org/';
 
 /** How many findings a row's note lists before it says how many more there are. */
 const NOTE_LIMIT = 12;
@@ -80,8 +86,9 @@ function severityRank(severity) {
 /**
  * Arguments of npm for one audit report. Nothing that decides the scope is left to the machine's
  * npm configuration, which could otherwise empty the report without an error: NODE_ENV=production
- * or an `omit` setting drops devDependencies (the inlined packages with them), and `offline` makes
- * npm audit print a clean report without asking the registry.
+ * or an `omit` setting drops devDependencies (the inlined packages with them), `offline` makes
+ * npm audit print a clean report without asking the registry, and a `registry` that is a mirror or
+ * proxy without advisories may answer with an empty list, which npm also prints as a clean report.
  * `--package-lock-only`: the report comes from the lockfile alone, the same way for the working
  * tree and for a base that only exists as a lockfile in a temporary directory.
  * @param {{ omitDev: boolean }} options
@@ -93,10 +100,55 @@ export function auditArgs({ omitDev }) {
     '--json',
     '--package-lock-only',
     '--offline=false',
+    `--registry=${AUDIT_REGISTRY}`,
     '--include=optional',
     '--include=peer',
     omitDev ? '--omit=dev' : '--include=dev',
   ];
+}
+
+/**
+ * Lockfiles among the repository's files that the gate would not judge: a package-lock.json outside
+ * AUDIT_PACKAGES, and any npm-shrinkwrap.json, which npm reads instead of the package-lock.json next
+ * to it while readAuditBase compares the package-lock.json.
+ * @param {string[]} files paths relative to the repository root, with forward slashes
+ * @returns {string[]} one problem per file
+ */
+export function lockfileProblems(files) {
+  const problems = [];
+  for (const file of files) {
+    const slash = file.lastIndexOf('/');
+    const dir = slash === -1 ? '.' : file.slice(0, slash);
+    const name = file.slice(slash + 1);
+    if (name === 'npm-shrinkwrap.json')
+      problems.push(`${file}: npm audits it instead of package-lock.json, which the gate compares; remove it`);
+    else if (name === 'package-lock.json' && !AUDIT_PACKAGES.includes(dir))
+      problems.push(`${file} is not audited; add ${dir} to AUDIT_PACKAGES in scripts/lib/audit.mjs`);
+  }
+  return problems;
+}
+
+/**
+ * Checks the packages the bundle inlines against the lockfile that is audited, and returns them.
+ * npm names the vulnerable installs by lockfile path, so a path the lockfile does not have (the
+ * bundle resolved node_modules in a parent directory or behind a link, or the install is out of
+ * date) would match no advisory, and an inlined package would pass for a devDependency.
+ * @param {string[]} roots install paths of the inlined packages (bundledPackageRoots)
+ * @param {{ packages?: Record<string, unknown> }} lock the root package-lock.json
+ * @returns {string[]}
+ */
+export function shippedLockPaths(roots, lock) {
+  if (roots.length === 0)
+    throw new Error(
+      'the bundle inlines no package, but the MCP SDK and zod ship inside it: cannot tell what is runtime',
+    );
+  const missing = roots.filter((root) => !Object.hasOwn(lock.packages ?? {}, root));
+  if (missing.length)
+    throw new Error(
+      `the bundle inlines ${missing.join(', ')}, which package-lock.json does not list at that path: ` +
+        'cannot tell what is runtime; run npm ci in this checkout',
+    );
+  return [...roots];
 }
 
 /**
@@ -108,7 +160,9 @@ export function auditArgs({ omitDev }) {
 
 /**
  * Parses the output of `npm audit --json` (report version 2, npm 7 and later) into the advisories
- * it lists, one per package and advisory. A report without advisories gives an empty list.
+ * it lists, one per package and advisory. A report without advisories gives an empty list. An entry
+ * that cannot be judged (no install path, no advisory, a reference to a package that the report
+ * does not list, an advisory without an id) is an error: skipping it could hide an advisory.
  * @param {string} text
  * @returns {Advisory[]}
  */
@@ -121,7 +175,8 @@ export function parseAuditReport(text) {
   }
   if (report && typeof report === 'object' && report.error) {
     const e = report.error;
-    throw new Error(`npm audit failed: ${e.summary || e.code || JSON.stringify(e)}`.trim());
+    // A failed request (no network, an error status) leaves `error` empty and says why in `message`.
+    throw new Error(`npm audit failed: ${e.summary || e.code || report.message || JSON.stringify(e)}`.trim());
   }
   if (
     !report ||
@@ -139,21 +194,34 @@ export function parseAuditReport(text) {
     if (!vuln || typeof vuln !== 'object') {
       throw new Error(`npm audit printed an entry for ${pkgName} that is not an object`);
     }
-    const nodes = Array.isArray(vuln.nodes) ? vuln.nodes.filter((n) => typeof n === 'string') : [];
-    // String entries of `via` name the dependency a package is affected through; the advisory
-    // itself is listed (as an object) under the package that has it.
-    for (const via of Array.isArray(vuln.via) ? vuln.via : []) {
-      if (!via || typeof via !== 'object') continue;
+    const { nodes, via: causes } = vuln;
+    if (!Array.isArray(nodes) || nodes.length === 0 || !nodes.every((n) => typeof n === 'string' && n)) {
+      throw new Error(`npm audit printed an entry for ${pkgName} without the paths of its installs`);
+    }
+    if (!Array.isArray(causes) || causes.length === 0) {
+      throw new Error(`npm audit printed an entry for ${pkgName} without its advisories`);
+    }
+    for (const via of causes) {
+      // A string names the dependency a package is affected through; the advisory itself is listed
+      // (as an object) under the package that has it.
+      if (typeof via === 'string' && Object.hasOwn(report.vulnerabilities, via)) continue;
+      if (!via || typeof via !== 'object') {
+        throw new Error(
+          `npm audit lists ${pkgName} as affected through ${JSON.stringify(via)}, which it does not list`,
+        );
+      }
       const name = typeof via.name === 'string' && via.name ? via.name : pkgName;
       const url = typeof via.url === 'string' ? via.url : '';
-      const id = url ? (url.split('/').filter(Boolean).pop() ?? url) : String(via.source ?? via.title ?? '?');
+      const id = url ? (url.split('/').filter(Boolean).pop() ?? url) : String(via.source ?? via.title ?? '');
+      if (!id) throw new Error(`npm audit printed an advisory for ${name} without a URL or an id`);
       const key = `${name} ${url || id}`;
+      const severity = typeof via.severity === 'string' ? via.severity : 'unknown';
       const previous = advisories.get(key);
       advisories.set(key, {
         key,
         name,
         id,
-        severity: typeof via.severity === 'string' ? via.severity : 'unknown',
+        severity: previous && severityRank(previous.severity) > severityRank(severity) ? previous.severity : severity,
         title: typeof via.title === 'string' ? via.title : '',
         url,
         nodes: [...new Set([...(previous?.nodes ?? []), ...nodes])].sort(),
