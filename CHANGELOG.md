@@ -155,13 +155,14 @@ which has not been verified against a real build. The package version does not c
     `typescript-eslint` ask for `^10.2` and no 10.x release has the fix. `cross-spawn` 7.0.6 to 7.1.2
     (GHSA-ghv9-86vm-4v8m, GHSA-m6qr-m48x-3xhh, GHSA-w3gc-668g-rf8f), `semver` 7.8.5 to 7.8.6 (GHSA-rfgr-cjwv-66j6) and
     `ws` 8.22.0 to 8.23.4 (GHSA-37g9-w4hg-h9qr) are transitive and changed in the lockfile only. The new `vite`
-    brings `rolldown` 1.2.13 to 1.5.1 and an optional, Windows-only `napi-windows-process-start-time`, which has no
+    brings `rolldown` 1.2.13 to 1.5.1 and an optional, Windows-only `napi-windows-process-start-time`; the new
+    `rolldown` adds an optional `@rolldown/binding-wasm32-wasi`, installed only on wasm32. Neither of the two has an
     install script.
   - `scripts/mcpb-tool`: `node-forge` 1.4.0 to 1.4.5, inside the range that `@anthropic-ai/mcpb` 2.1.2 (the latest
     release) declares, for the 22 advisories that `npm audit` listed up to 1.4.3. `zod` 3.25.76 to 4.6.7 through a new
-    `overrides` entry for GHSA-mrhx-c7xc-m3w5: the tool declares `^3.25.67` and no 3.x release has the fix. On the new
-    `zod`, `mcpb validate` accepts the manifest of this repository and rejects a broken one, and `mcpb info` reads the
-    package.
+    `overrides` entry, scoped to `@anthropic-ai/mcpb`, for GHSA-mrhx-c7xc-m3w5: the tool declares `^3.25.67` and no 3.x
+    release has the fix. On the new `zod`, `mcpb validate` accepts the manifest of this repository and rejects a broken
+    one, and `mcpb info` reads the package.
 
 ## [0.2.0] - 2026-10-29
 
