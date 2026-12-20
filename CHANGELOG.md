@@ -96,7 +96,7 @@ which has not been verified against a real build. The package version does not c
   official installation: the code of OpenTune 1.8.2 does not use them and later official versions do not ship them.
   `fcpe.onnx` is still required.
 - Build and test setup: the unit project of the tests has a time limit of 60 seconds per test (the golden tests passed
-  the default 5 seconds on a loaded machine), and the build pins `minimatch` to `11.0.3` through `overrides`, which
+  the default 5 seconds on a loaded machine), and the build pins `minimatch` to `11.0.10` through `overrides`, which
   clears the advisory GHSA-g3hv-75wg-m249 that `npm audit` reported for the lint toolchain.
 - The description of an undo entry is the text of the undo menu of OpenTune and follows its language: clients must
   not parse it (specification section 15.1, `edit.getHistory`, `undoable`).
@@ -143,6 +143,25 @@ which has not been verified against a real build. The package version does not c
 - README, `docs/COMPATIBILITY.md` (a row for upstream `standalone` at `86bf698`, not yet verified against a real build),
   `docs/TROUBLESHOOTING.md` and its Chinese version, `docs/features.md` and its Chinese version, and the workflow skill
   describe the new status and the two behaviours.
+
+### Security
+
+- `npm audit` reports no vulnerabilities again, for the root package and for the pinned MCPB tool in
+  `scripts/mcpb-tool`. None of the packages below is in the published file (the bundle holds only the two MCP SDK
+  packages and `zod`), and `THIRD-PARTY-NOTICES.md` does not change.
+  - Root, development only: `vite` 8.3.4 to 8.4.4 (pinned exactly; GHSA-p4f5-76q4-ffq7, a development server that could
+    be reached over the network and run remote code). `minimatch` 11.0.3 to 11.0.10 (GHSA-cf2h-pxjq-68xw,
+    GHSA-c859-jr93-m5j4, GHSA-hqmv-qgp3-jx75, GHSA-3924-r96c-gp9w); the `overrides` entry stays, because `eslint` and
+    `typescript-eslint` ask for `^10.2` and no 10.x release has the fix. `cross-spawn` 7.0.6 to 7.1.2
+    (GHSA-ghv9-86vm-4v8m, GHSA-m6qr-m48x-3xhh, GHSA-w3gc-668g-rf8f), `semver` 7.8.5 to 7.8.6 (GHSA-rfgr-cjwv-66j6) and
+    `ws` 8.22.0 to 8.23.4 (GHSA-37g9-w4hg-h9qr) are transitive and changed in the lockfile only. The new `vite`
+    brings `rolldown` 1.2.13 to 1.5.1 and an optional, Windows-only `napi-windows-process-start-time`, which has no
+    install script.
+  - `scripts/mcpb-tool`: `node-forge` 1.4.0 to 1.4.5, inside the range that `@anthropic-ai/mcpb` 2.1.2 (the latest
+    release) declares, for the 22 advisories that `npm audit` listed up to 1.4.3. `zod` 3.25.76 to 4.6.7 through a new
+    `overrides` entry for GHSA-mrhx-c7xc-m3w5: the tool declares `^3.25.67` and no 3.x release has the fix. On the new
+    `zod`, `mcpb validate` accepts the manifest of this repository and rejects a broken one, and `mcpb info` reads the
+    package.
 
 ## [0.2.0] - 2026-10-29
 
