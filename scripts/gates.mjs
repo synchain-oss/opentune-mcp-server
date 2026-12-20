@@ -10,7 +10,8 @@
 //   --base   branch the current branch will be merged into; the commits in <ref>..HEAD are
 //            checked for attribution, sign-off and identity, and the files that are new since
 //            the merge base, or added by a commit in the range and removed again, must not be
-//            audio (default: origin/feature/v1)
+//            audio; npm audit blocks devDependency advisories only when they are new since the
+//            merge base with <ref> (default: origin/feature/v1)
 //   --exclude
 //            leave the commits reachable from <ref> out of the attribution, sign-off and identity
 //            check (repeatable; each must exist). CI passes the default branch for a pull request
@@ -33,14 +34,17 @@
 import { spawn, spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import fs from 'node:fs/promises';
+import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 import * as esbuild from 'esbuild';
 
+import { bundleOptions } from './build.mjs';
 import { checkText, loadPatterns } from './check-attribution.mjs';
+import { AUDIT_PACKAGES, auditRow, auditVerdict, findingLabel, parseAuditReport } from './lib/audit.mjs';
 import { sizeGate } from './lib/catalog.mjs';
-import { checkNotices } from './gen-notices.mjs';
+import { bundledPackageRoots, checkNotices } from './gen-notices.mjs';
 import { fetchTool } from './fetch-tool.mjs';
 import { McpbToolUnavailable, packMcpb, validateMcpb } from './mcpb.mjs';
 import {
@@ -353,14 +357,80 @@ async function packagePolicy() {
   );
 }
 
-function audit() {
-  // --audit-level=low: zero tolerance. The package ships no dependencies, so every advisory is
-  // in the build and test toolchain, which runs on maintainer machines and in CI next to
-  // release credentials.
-  const status = npmStreaming(['audit', '--audit-level=low']);
-  return status === 0
-    ? { result: 'PASS', note: 'npm audit --audit-level=low (devDependencies included): 0 vulnerabilities' }
-    : { result: 'FAIL', note: `npm audit --audit-level=low exited with ${status}` };
+/** `npm audit --json --package-lock-only` in `cwd`, parsed. Throws when npm prints no report. */
+function npmAuditReport(cwd, { omitDev }) {
+  // --package-lock-only: the report comes from the lockfile alone, the same way for the working
+  // tree and for a base that only exists as a lockfile in a temporary directory.
+  const npm = npmCommand(['audit', '--json', '--package-lock-only', ...(omitDev ? ['--omit=dev'] : [])]);
+  // npm audit exits non-zero whenever it finds something; the report decides, not the status.
+  const { stdout } = runCapture(npm.command, npm.args, { shell: npm.shell, cwd });
+  return parseAuditReport(stdout);
+}
+
+/** Lockfile paths (`node_modules/<name>`) of the packages the bundle inlines (bundled in memory). */
+async function shippedPackageRoots() {
+  const result = await esbuild.build({ ...(await bundleOptions(ROOT)), write: false });
+  return bundledPackageRoots(result.metafile);
+}
+
+/**
+ * The report of `dir` at `mergeBase` (see AuditBase in scripts/lib/audit.mjs). Never throws: a
+ * base that cannot be read is reported as such, and the verdict then fails closed.
+ */
+async function auditBase(mergeBase, dir) {
+  if (mergeBase instanceof Error) return { state: 'unreadable', reason: mergeBase.message };
+  const files = ['package.json', 'package-lock.json'].map((f) => (dir === '.' ? f : `${dir}/${f}`));
+  let tmp;
+  try {
+    const exists = (rel) =>
+      spawnSync('git', ['cat-file', '-e', `${mergeBase}:${rel}`], { cwd: ROOT, stdio: 'ignore' }).status === 0;
+    if (!files.every(exists)) return { state: 'absent' };
+    const baseBlobs = files.map((rel) => git(['rev-parse', `${mergeBase}:${rel}`]).trim());
+    const workBlobs = files.map((rel) => git(['hash-object', '--', rel]).trim());
+    if (baseBlobs.every((b, i) => b === workBlobs[i])) return { state: 'same' };
+    tmp = await fs.mkdtemp(path.join(os.tmpdir(), 'opentune-audit-base-'));
+    for (const rel of files)
+      await fs.writeFile(path.join(tmp, path.basename(rel)), git(['show', `${mergeBase}:${rel}`]));
+    return { state: 'read', full: npmAuditReport(tmp, { omitDev: false }) };
+  } catch (error) {
+    return { state: 'unreadable', reason: error instanceof Error ? error.message : String(error) };
+  } finally {
+    if (tmp) await fs.rm(tmp, { recursive: true, force: true });
+  }
+}
+
+async function audit(base) {
+  // Runtime advisories (high and above) always block; devDependency advisories block only when
+  // they are new since the merge base with `base`. The rules and their reasons are in
+  // scripts/lib/audit.mjs.
+  let mergeBase;
+  try {
+    mergeBase = git(['merge-base', base, 'HEAD']).trim();
+  } catch (error) {
+    mergeBase = new Error(`no merge base with ${base}: ${error instanceof Error ? error.message : String(error)}`);
+  }
+  const shipped = await shippedPackageRoots();
+  const packages = [];
+  for (const dir of AUDIT_PACKAGES) {
+    const cwd = path.join(ROOT, dir);
+    packages.push({
+      dir,
+      runtime: npmAuditReport(cwd, { omitDev: true }),
+      full: npmAuditReport(cwd, { omitDev: false }),
+      base: await auditBase(mergeBase, dir),
+    });
+  }
+  const verdict = auditVerdict(packages, { shipped });
+  for (const [title, findings] of [
+    ['blocking', verdict.blocking],
+    ['reported only', verdict.reported],
+  ]) {
+    log(`npm audit, ${title}: ${findings.length}`);
+    for (const f of findings) log(`  - ${findingLabel(f)} (${f.why}): ${f.advisory.title} ${f.advisory.url}`.trimEnd());
+  }
+  for (const note of verdict.baseNotes) log(`npm audit: ${note}`);
+  const baseLabel = mergeBase instanceof Error ? base : `the merge base with ${base} (${mergeBase.slice(0, 12)})`;
+  return auditRow(verdict, { packages: [...AUDIT_PACKAGES], base: baseLabel });
 }
 
 async function notices() {
@@ -697,7 +767,7 @@ async function main() {
     ['bundle stdout hygiene', bundleStdoutHygiene],
     ['npm pack --dry-run', packList],
     ['package.json: no dependencies / lifecycle scripts', packagePolicy],
-    ['npm audit', audit],
+    ['npm audit', () => audit(base)],
     ['THIRD-PARTY-NOTICES', notices],
     [
       'stdio smoke (initialize, tools/list)',
