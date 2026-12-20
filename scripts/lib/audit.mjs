@@ -6,19 +6,33 @@
 // reports; gates.mjs only runs npm and git and hands the results over.
 //
 // What blocks:
-// - runtime: an advisory at RUNTIME_BLOCK_LEVEL or above in what runs or ships. That is every
-//   package that `npm audit --omit=dev` reports for the root and for the tool packages with a
-//   lockfile of their own (AUDIT_PACKAGES), plus the packages the esbuild bundle inlines: the MCP
-//   SDK and zod are devDependencies, but their code ships inside dist/opentune-mcp.mjs, so
-//   `--omit=dev` alone would miss them.
-// - devDependencies: an advisory that is new compared with the merge base of the branch the
-//   change goes into (any severity from DEV_NEW_BLOCK_LEVEL up). Both sides are audited in the
-//   same run against the same advisory database, so an advisory published since the base was
-//   written counts as already there and is only reported; a fix for one advisory is no longer
-//   held back by the others.
+// - runtime, that is what ships: what `npm audit --omit=dev` reports for the root package, plus
+//   the packages the esbuild bundle inlines (the MCP SDK and zod are devDependencies, but their
+//   code ships inside dist/opentune-mcp.mjs, so `--omit=dev` alone would miss them). An advisory
+//   at RUNTIME_BLOCK_LEVEL or above blocks whether or not the base has it; below that, the rule
+//   for devDependencies applies as well, so shipped code is never held more loosely than the
+//   toolchain.
+// - devDependencies of the root, and everything in the tool packages with a lockfile of their own
+//   (scripts/mcpb-tool, scripts/claude-cli: build and check tooling, not part of the published
+//   package): an advisory that is new compared with the merge base of the branch the change goes
+//   into (any severity from DEV_NEW_BLOCK_LEVEL up). Both sides are audited in the same run
+//   against the same advisory database, so an advisory published since the base was written
+//   counts as already there and is only reported; a fix for one advisory is no longer held back
+//   by the others.
 // - when the base cannot be read (no merge base, a lockfile that cannot be read or audited), every
-//   devDependency advisory counts as new: the gate fails closed and says why.
+//   advisory counts as new: the gate fails closed and says why.
 // Everything else is reported in the row's note (CI copies the gates table into the step summary).
+//
+// Known limits, both on the side of caution or left to other checks:
+// - "new" compares advisories (`<package> <advisory>`), not install paths. A change that pulls in
+//   one more vulnerable copy of a package the base already flags for the same advisory is
+//   reported, not blocked: comparing paths would make every lockfile update that moves a package
+//   (hoisting) look new. Adding vulnerable dependencies is left to a dependency review on pull
+//   requests.
+// - npm lists the vulnerable installs per package, not per advisory, so every advisory of a
+//   package carries all of the package's vulnerable installs. An advisory that only hits a nested
+//   devDependency copy can therefore count as runtime when the inlined copy of the same package
+//   has another advisory: it may block too much, never too little.
 
 /** npm's severities, lowest first. */
 export const SEVERITIES = Object.freeze(['info', 'low', 'moderate', 'high', 'critical']);
@@ -26,7 +40,7 @@ export const SEVERITIES = Object.freeze(['info', 'low', 'moderate', 'high', 'cri
 /** Runtime advisories at this level or above block. */
 export const RUNTIME_BLOCK_LEVEL = 'high';
 
-/** devDependency advisories that are new since the base block at this level or above. */
+/** Every other advisory (and a runtime one below RUNTIME_BLOCK_LEVEL) blocks at this level or above when new. */
 export const DEV_NEW_BLOCK_LEVEL = 'low';
 
 /**
@@ -35,6 +49,9 @@ export const DEV_NEW_BLOCK_LEVEL = 'low';
  * checks run.
  */
 export const AUDIT_PACKAGES = Object.freeze(['.', 'scripts/mcpb-tool', 'scripts/claude-cli']);
+
+/** The one package that ships (the bundle and the npm package are built from it). */
+export const SHIPPING_PACKAGE = '.';
 
 /** How many findings a row's note lists before it says how many more there are. */
 const NOTE_LIMIT = 12;
@@ -45,6 +62,12 @@ export function severityAtLeast(severity, level) {
   const l = SEVERITIES.indexOf(level);
   if (l === -1) throw new Error(`unknown severity level ${JSON.stringify(level)}`);
   return s === -1 || s >= l;
+}
+
+/** Rank of a severity for comparing two findings; an unknown one ranks above critical. */
+function severityRank(severity) {
+  const i = SEVERITIES.indexOf(severity);
+  return i === -1 ? SEVERITIES.length : i;
 }
 
 /**
@@ -116,8 +139,45 @@ export function parseAuditReport(text) {
  */
 
 /**
+ * @typedef {{
+ *   exists: (rel: string) => boolean,
+ *   baseBlob: (rel: string) => string,
+ *   workBlob: (rel: string) => string,
+ *   show: (rel: string) => string | Uint8Array,
+ *   audit: (files: { name: string, content: string | Uint8Array }[]) => Advisory[] | Promise<Advisory[]>,
+ * }} AuditBaseIo
+ *   what readAuditBase needs from git and npm, with paths relative to the repository root:
+ *   `exists` whether the base has the file, `baseBlob` / `workBlob` the object id of the file at
+ *   the base / in the working tree, `show` its content at the base, and `audit` the full report of
+ *   a package made of the given files (package.json and package-lock.json)
+ */
+
+/**
+ * The base report of the package in `dir`. Never throws: a base that cannot be read comes back as
+ * `unreadable` with the reason, and the verdict then fails closed.
+ * @param {string | Error} mergeBase the merge base commit, or why there is none
+ * @param {string} dir
+ * @param {AuditBaseIo} io
+ * @returns {Promise<AuditBase>}
+ */
+export async function readAuditBase(mergeBase, dir, io) {
+  if (mergeBase instanceof Error) return { state: 'unreadable', reason: mergeBase.message };
+  const names = ['package.json', 'package-lock.json'];
+  const files = names.map((f) => (dir === '.' ? f : `${dir}/${f}`));
+  try {
+    if (!files.every((rel) => io.exists(rel))) return { state: 'absent' };
+    if (files.every((rel) => io.baseBlob(rel) === io.workBlob(rel))) return { state: 'same' };
+    const full = await io.audit(files.map((rel, i) => ({ name: names[i], content: io.show(rel) })));
+    return { state: 'read', full };
+  } catch (error) {
+    return { state: 'unreadable', reason: error instanceof Error ? error.message : String(error) };
+  }
+}
+
+/**
  * @typedef {{ dir: string, runtime: Advisory[], full: Advisory[], base: AuditBase }} AuditedPackage
- *   `runtime` is the report of `npm audit --omit=dev`, `full` the report with devDependencies
+ *   `runtime` is the report of `npm audit --omit=dev` (read for SHIPPING_PACKAGE only; the tool
+ *   packages may pass an empty list), `full` the report with devDependencies
  */
 
 /**
@@ -139,43 +199,62 @@ export function auditVerdict(packages, { shipped = [] } = {}) {
   const reported = [];
   const baseNotes = [];
   for (const { dir, runtime, full, base } of packages) {
-    const runtimeByKey = new Map(runtime.map((a) => [a.key, a]));
-    if (dir === '.') {
+    const shipping = dir === SHIPPING_PACKAGE;
+    // Only the root ships: its --omit=dev report plus whatever the bundle inlines. The tool
+    // packages are build and check tooling; their --omit=dev report is not runtime.
+    /** @type {Map<string, Advisory>} */
+    const runtimeByKey = new Map();
+    if (shipping) {
+      for (const a of runtime) runtimeByKey.set(a.key, a);
       for (const a of full) if (a.nodes.some((n) => shippedSet.has(n))) runtimeByKey.set(a.key, a);
-    }
-    for (const a of runtimeByKey.values()) {
-      const shippedOnly = !runtime.some((r) => r.key === a.key);
-      const where = shippedOnly ? 'runtime (inlined into the bundle)' : 'runtime';
-      if (severityAtLeast(a.severity, RUNTIME_BLOCK_LEVEL))
-        blocking.push({ dir, kind: 'runtime', advisory: a, why: `${where}, ${RUNTIME_BLOCK_LEVEL} or above` });
-      else reported.push({ dir, kind: 'runtime', advisory: a, why: `${where}, below ${RUNTIME_BLOCK_LEVEL}` });
     }
 
     /** @type {Set<string> | null} */
     let baseKeys;
-    let newWhy = 'devDependency, new since the base';
+    let newBecause = 'new since the base';
     if (base.state === 'same') baseKeys = new Set(full.map((a) => a.key));
     else if (base.state === 'read') baseKeys = new Set(base.full.map((a) => a.key));
     else if (base.state === 'absent') {
       baseKeys = new Set();
-      newWhy = 'devDependency, the package is not on the base';
+      newBecause = 'the package is not on the base';
       baseNotes.push(`${dir}: not on the base, so every advisory is new`);
     } else {
       baseKeys = null;
-      newWhy = 'devDependency, base unreadable so counted as new';
-      baseNotes.push(`${dir}: base unreadable (${base.reason}), so every devDependency advisory counts as new`);
+      newBecause = 'base unreadable so counted as new';
+      baseNotes.push(`${dir}: base unreadable (${base.reason}), so every advisory counts as new`);
     }
+    const isNew = (a) => baseKeys === null || !baseKeys.has(a.key);
+
+    // Runtime: high and above always blocks; below that, the devDependency rule still applies,
+    // so shipped code is never held to a looser standard than the toolchain.
+    for (const a of runtimeByKey.values()) {
+      const where = runtime.some((r) => r.key === a.key) ? 'runtime' : 'runtime (inlined into the bundle)';
+      if (severityAtLeast(a.severity, RUNTIME_BLOCK_LEVEL))
+        blocking.push({ dir, kind: 'runtime', advisory: a, why: `${where}, ${RUNTIME_BLOCK_LEVEL} or above` });
+      else if (isNew(a) && severityAtLeast(a.severity, DEV_NEW_BLOCK_LEVEL))
+        blocking.push({ dir, kind: 'runtime', advisory: a, why: `${where}, ${newBecause}` });
+      else
+        reported.push({
+          dir,
+          kind: 'runtime',
+          advisory: a,
+          why: isNew(a)
+            ? `${where}, ${newBecause}, below ${DEV_NEW_BLOCK_LEVEL}`
+            : `${where}, below ${RUNTIME_BLOCK_LEVEL}, already on the base`,
+        });
+    }
+
+    const what = shipping ? 'devDependency' : 'build tool';
     for (const a of full) {
       if (runtimeByKey.has(a.key)) continue;
-      const isNew = baseKeys === null || !baseKeys.has(a.key);
-      if (isNew && severityAtLeast(a.severity, DEV_NEW_BLOCK_LEVEL))
-        blocking.push({ dir, kind: 'dev', advisory: a, why: newWhy });
+      if (isNew(a) && severityAtLeast(a.severity, DEV_NEW_BLOCK_LEVEL))
+        blocking.push({ dir, kind: 'dev', advisory: a, why: `${what}, ${newBecause}` });
       else
         reported.push({
           dir,
           kind: 'dev',
           advisory: a,
-          why: isNew ? `${newWhy}, below ${DEV_NEW_BLOCK_LEVEL}` : 'devDependency, already on the base',
+          why: isNew(a) ? `${what}, ${newBecause}, below ${DEV_NEW_BLOCK_LEVEL}` : `${what}, already on the base`,
         });
     }
   }
@@ -201,7 +280,7 @@ function groupFindings(findings) {
     const label = `${dir === '.' ? '' : `${dir}: `}${advisory.name}`;
     const group = groups.get(label) ?? { count: 0, worst: SEVERITIES[0] };
     group.count += 1;
-    if (!severityAtLeast(group.worst, advisory.severity)) group.worst = advisory.severity;
+    if (severityRank(advisory.severity) > severityRank(group.worst)) group.worst = advisory.severity;
     groups.set(label, group);
   }
   return [...groups]
@@ -215,13 +294,14 @@ function groupFindings(findings) {
  * The gates row for a verdict.
  * @param {{ blocking: AuditFinding[], reported: AuditFinding[], baseNotes: string[] }} verdict
  * @param {{ packages: string[], base: string }} context the audited directories and the base the
- *   devDependencies were compared with
+ *   advisories were compared with
  * @returns {{ result: 'PASS' | 'FAIL', note: string }}
  */
 export function auditRow({ blocking, reported, baseNotes }, { packages, base }) {
   const scope =
-    `audited ${packages.join(', ')}; runtime (--omit=dev, plus the packages inlined into the bundle) blocks at ` +
-    `${RUNTIME_BLOCK_LEVEL} or above; devDependencies block only on advisories new since ${base}`;
+    `audited ${packages.join(', ')}; runtime (the root's --omit=dev, plus the packages inlined into the bundle) ` +
+    `blocks at ${RUNTIME_BLOCK_LEVEL} or above; everything else, runtime below ${RUNTIME_BLOCK_LEVEL} included, ` +
+    `blocks only on advisories new since ${base}`;
   const parts = [];
   if (blocking.length) parts.push(`blocking (${blocking.length}): ${listFindings(blocking)}`);
   if (baseNotes.length) parts.push(baseNotes.join('; '));

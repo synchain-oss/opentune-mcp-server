@@ -56,7 +56,7 @@ git rebase --signoff      # 一段区间
 
 命令清单的单一真源是 [CLAUDE.md](./CLAUDE.md) §2,本节只是转述。一键命令 `npm run gates` 随首批代码加入,覆盖:
 
-lint · 格式检查 · 类型检查 · 单测与覆盖率 · 构建 · 协议冒烟(stdio `tools/list`)· 契约向量 · `tools/list` 体积门禁 · bundle 形状 · `npm pack --dry-run` · `npm audit`(运行时依赖与被 bundle 内联的包有 high 及以上通告即失败;其余 devDependencies 只在本 PR 新引入通告时失败,已有的只报告)· gitleaks · 隐私 · 署名与身份 · token 金丝雀 · 输出预算 · 文档一致性
+lint · 格式检查 · 类型检查 · 单测与覆盖率 · 构建 · 协议冒烟(stdio `tools/list`)· 契约向量 · `tools/list` 体积门禁 · bundle 形状 · `npm pack --dry-run` · `npm audit`(运行时依赖与被 bundle 内联的包有 high 及以上通告即失败;其余通告,含 devDependencies 与 `scripts/` 下的工具包,只在本 PR 新引入时失败,已有的只报告)· gitleaks · 隐私 · 署名与身份 · token 金丝雀 · 输出预算 · 文档一致性
 
 它输出一张带提交 SHA 的 PASS / FAIL / SKIP 表,请把这张表贴进 PR。
 

@@ -10,8 +10,8 @@
 //   --base   branch the current branch will be merged into; the commits in <ref>..HEAD are
 //            checked for attribution, sign-off and identity, and the files that are new since
 //            the merge base, or added by a commit in the range and removed again, must not be
-//            audio; npm audit blocks devDependency advisories only when they are new since the
-//            merge base with <ref> (default: origin/feature/v1)
+//            audio; npm audit blocks an advisory below the runtime level only when it is new
+//            since the merge base with <ref> (default: origin/feature/v1)
 //   --exclude
 //            leave the commits reachable from <ref> out of the attribution, sign-off and identity
 //            check (repeatable; each must exist). CI passes the default branch for a pull request
@@ -42,7 +42,15 @@ import * as esbuild from 'esbuild';
 
 import { bundleOptions } from './build.mjs';
 import { checkText, loadPatterns } from './check-attribution.mjs';
-import { AUDIT_PACKAGES, auditRow, auditVerdict, findingLabel, parseAuditReport } from './lib/audit.mjs';
+import {
+  AUDIT_PACKAGES,
+  SHIPPING_PACKAGE,
+  auditRow,
+  auditVerdict,
+  findingLabel,
+  parseAuditReport,
+  readAuditBase,
+} from './lib/audit.mjs';
 import { sizeGate } from './lib/catalog.mjs';
 import { bundledPackageRoots, checkNotices } from './gen-notices.mjs';
 import { fetchTool } from './fetch-tool.mjs';
@@ -373,36 +381,29 @@ async function shippedPackageRoots() {
   return bundledPackageRoots(result.metafile);
 }
 
-/**
- * The report of `dir` at `mergeBase` (see AuditBase in scripts/lib/audit.mjs). Never throws: a
- * base that cannot be read is reported as such, and the verdict then fails closed.
- */
-async function auditBase(mergeBase, dir) {
-  if (mergeBase instanceof Error) return { state: 'unreadable', reason: mergeBase.message };
-  const files = ['package.json', 'package-lock.json'].map((f) => (dir === '.' ? f : `${dir}/${f}`));
-  let tmp;
-  try {
-    const exists = (rel) =>
-      spawnSync('git', ['cat-file', '-e', `${mergeBase}:${rel}`], { cwd: ROOT, stdio: 'ignore' }).status === 0;
-    if (!files.every(exists)) return { state: 'absent' };
-    const baseBlobs = files.map((rel) => git(['rev-parse', `${mergeBase}:${rel}`]).trim());
-    const workBlobs = files.map((rel) => git(['hash-object', '--', rel]).trim());
-    if (baseBlobs.every((b, i) => b === workBlobs[i])) return { state: 'same' };
-    tmp = await fs.mkdtemp(path.join(os.tmpdir(), 'opentune-audit-base-'));
-    for (const rel of files)
-      await fs.writeFile(path.join(tmp, path.basename(rel)), git(['show', `${mergeBase}:${rel}`]));
-    return { state: 'read', full: npmAuditReport(tmp, { omitDev: false }) };
-  } catch (error) {
-    return { state: 'unreadable', reason: error instanceof Error ? error.message : String(error) };
-  } finally {
-    if (tmp) await fs.rm(tmp, { recursive: true, force: true });
-  }
+/** git and npm for readAuditBase (scripts/lib/audit.mjs) at `mergeBase`. */
+function auditBaseIo(mergeBase) {
+  return {
+    exists: (rel) =>
+      spawnSync('git', ['cat-file', '-e', `${mergeBase}:${rel}`], { cwd: ROOT, stdio: 'ignore' }).status === 0,
+    baseBlob: (rel) => git(['rev-parse', `${mergeBase}:${rel}`]).trim(),
+    workBlob: (rel) => git(['hash-object', '--', rel]).trim(),
+    show: (rel) => git(['show', `${mergeBase}:${rel}`]),
+    audit: async (files) => {
+      const tmp = await fs.mkdtemp(path.join(os.tmpdir(), 'opentune-audit-base-'));
+      try {
+        for (const { name, content } of files) await fs.writeFile(path.join(tmp, name), content);
+        return npmAuditReport(tmp, { omitDev: false });
+      } finally {
+        await fs.rm(tmp, { recursive: true, force: true });
+      }
+    },
+  };
 }
 
 async function audit(base) {
-  // Runtime advisories (high and above) always block; devDependency advisories block only when
-  // they are new since the merge base with `base`. The rules and their reasons are in
-  // scripts/lib/audit.mjs.
+  // Runtime advisories (high and above) always block; everything else blocks only when it is new
+  // since the merge base with `base`. The rules and their reasons are in scripts/lib/audit.mjs.
   let mergeBase;
   try {
     mergeBase = git(['merge-base', base, 'HEAD']).trim();
@@ -410,14 +411,16 @@ async function audit(base) {
     mergeBase = new Error(`no merge base with ${base}: ${error instanceof Error ? error.message : String(error)}`);
   }
   const shipped = await shippedPackageRoots();
+  const io = auditBaseIo(mergeBase);
   const packages = [];
   for (const dir of AUDIT_PACKAGES) {
     const cwd = path.join(ROOT, dir);
     packages.push({
       dir,
-      runtime: npmAuditReport(cwd, { omitDev: true }),
+      // Only the root ships; the tool packages are judged on their full report alone.
+      runtime: dir === SHIPPING_PACKAGE ? npmAuditReport(cwd, { omitDev: true }) : [],
       full: npmAuditReport(cwd, { omitDev: false }),
-      base: await auditBase(mergeBase, dir),
+      base: await readAuditBase(mergeBase, dir, io),
     });
   }
   const verdict = auditVerdict(packages, { shipped });

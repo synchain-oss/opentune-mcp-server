@@ -329,9 +329,9 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
-      # 运行时依赖（--omit=dev 的根包与 scripts/ 下自带 lockfile 的工具包，加上被 bundle 内联的包）high 及以上
-      # 阻断；devDependencies 只在相对 base 新出现的通告上阻断，已有的只写进 step summary（规则见
-      # scripts/lib/audit.mjs）。base 与 compliance 用同一个 `ci-checks.mjs scope`，所以要全历史。
+      # 运行时依赖（根包的 --omit=dev 结果，加上被 bundle 内联的包）high 及以上阻断；其余通告（运行时低于
+      # high 的、其余 devDependencies、scripts/ 下自带 lockfile 的工具包）只在相对 base 新出现时阻断，已有的
+      # 只写进 step summary（规则见 scripts/lib/audit.mjs）。base 与 compliance 用同一个 `ci-checks.mjs scope`，所以要全历史。
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: ${{ github.event.pull_request.head.sha || github.sha }}
@@ -355,7 +355,7 @@ jobs:
           HEAD_REF: ${{ github.head_ref }}
           PR_AUTHOR: ${{ github.event.pull_request.user.login }}
         run: node scripts/ci-checks.mjs scope >> "$GITHUB_OUTPUT"
-      - name: Gates (npm audit; runtime blocks, devDependencies block only what is new since the base)
+      - name: Gates (npm audit; runtime blocks at high, everything else only when new since the base)
         env:
           BASE: ${{ steps.scope.outputs.base }}
         run: node scripts/gates.mjs --base "$BASE" --only "npm audit" | tee -a "$GITHUB_STEP_SUMMARY"
