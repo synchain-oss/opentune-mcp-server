@@ -14,6 +14,7 @@ import {
   RUNTIME_BLOCK_LEVEL,
   SHIPPING_PACKAGE,
   auditArgs,
+  auditPackages,
   auditRow,
   auditVerdict,
   lockfileProblems,
@@ -487,6 +488,62 @@ describe('auditVerdict', () => {
     expect(row.result).toBe('PASS');
     expect(row.note).toContain('nothing else reported');
     expect(row.note).toContain('blocks only on advisories new since origin/dev');
+  });
+});
+
+describe('auditPackages', () => {
+  const zod = report({
+    zod: { via: [{ name: 'zod', severity: 'high', ghsa: 'GHSA-zzzz' }], nodes: ['node_modules/zod'] },
+  });
+  const clean = report({});
+
+  it('passes the inlined packages on: a high advisory the base has on one of them blocks', async () => {
+    const run = (shipped: string[]) =>
+      auditPackages({
+        shipped,
+        report: (dir, { omitDev }) => parseAuditReport(dir === SHIPPING_PACKAGE && !omitDev ? zod : clean),
+        readBase: () => ({ state: 'same' }),
+      });
+    expect((await run(['node_modules/zod'])).blocking.map((f) => [f.dir, f.kind])).toEqual([['.', 'runtime']]);
+    expect((await run(['node_modules/other'])).blocking).toEqual([]);
+    await expect(run([])).rejects.toThrow('cannot tell what is runtime');
+  });
+
+  it('reads the runtime report of the root only, and the full report and the base of every package', async () => {
+    const reads: string[] = [];
+    const bases: string[] = [];
+    await auditPackages({
+      shipped: ['node_modules/zod'],
+      report: (dir, { omitDev }) => {
+        reads.push(`${dir} ${omitDev ? 'runtime' : 'full'}`);
+        return [];
+      },
+      readBase: (dir) => {
+        bases.push(dir);
+        return { state: 'same' };
+      },
+    });
+    expect(reads.sort()).toEqual([`${SHIPPING_PACKAGE} runtime`, ...AUDIT_PACKAGES.map((d) => `${d} full`)].sort());
+    expect(bases).toEqual([...AUDIT_PACKAGES]);
+  });
+
+  it('uses the runtime report of the root: a high advisory only that report lists blocks', async () => {
+    const verdict = await auditPackages({
+      shipped: ['node_modules/other'],
+      report: (dir, { omitDev }) => parseAuditReport(dir === SHIPPING_PACKAGE && omitDev ? zod : clean),
+      readBase: () => ({ state: 'same' }),
+    });
+    expect(verdict.blocking).toHaveLength(1);
+  });
+
+  it('takes "new" from the base of the same package', async () => {
+    const tool = AUDIT_PACKAGES.find((d) => d !== SHIPPING_PACKAGE);
+    const verdict = await auditPackages({
+      shipped: ['node_modules/other'],
+      report: (_dir, { omitDev }) => parseAuditReport(omitDev ? clean : zod),
+      readBase: (dir) => (dir === tool ? { state: 'absent' } : { state: 'same' }),
+    });
+    expect(verdict.blocking.map((f) => f.dir)).toEqual([tool]);
   });
 });
 

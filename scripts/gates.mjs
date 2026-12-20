@@ -44,10 +44,9 @@ import { bundleOptions } from './build.mjs';
 import { checkText, loadPatterns } from './check-attribution.mjs';
 import {
   AUDIT_PACKAGES,
-  SHIPPING_PACKAGE,
   auditArgs,
+  auditPackages,
   auditRow,
-  auditVerdict,
   findingLabel,
   lockfileProblems,
   parseAuditRun,
@@ -384,8 +383,9 @@ async function shippedPackageRoots() {
 /** git and npm for readAuditBase (scripts/lib/audit.mjs) at `mergeBase`. */
 function auditBaseIo(mergeBase) {
   return {
-    exists: (rel) =>
-      spawnSync('git', ['cat-file', '-e', `${mergeBase}:${rel}`], { cwd: ROOT, stdio: 'ignore' }).status === 0,
+    // ls-tree prints nothing for a path the commit does not have and fails only when git itself
+    // does, so a git error is reported as such and not as "not on the base".
+    exists: (rel) => git(['ls-tree', '--name-only', mergeBase, '--', rel]).trim() !== '',
     baseBlob: (rel) => git(['rev-parse', `${mergeBase}:${rel}`]).trim(),
     workBlob: (rel) => git(['hash-object', '--', rel]).trim(),
     show: (rel) => git(['show', `${mergeBase}:${rel}`]),
@@ -412,20 +412,12 @@ async function audit(base) {
   } catch (error) {
     mergeBase = new Error(`no merge base with ${base}: ${error instanceof Error ? error.message : String(error)}`);
   }
-  const shipped = await shippedPackageRoots();
   const io = auditBaseIo(mergeBase);
-  const packages = [];
-  for (const dir of AUDIT_PACKAGES) {
-    const cwd = path.join(ROOT, dir);
-    packages.push({
-      dir,
-      // Only the root ships; the tool packages are judged on their full report alone.
-      runtime: dir === SHIPPING_PACKAGE ? npmAuditReport(cwd, { omitDev: true }) : [],
-      full: npmAuditReport(cwd, { omitDev: false }),
-      base: await readAuditBase(mergeBase, dir, io),
-    });
-  }
-  const verdict = auditVerdict(packages, { shipped });
+  const verdict = await auditPackages({
+    shipped: await shippedPackageRoots(),
+    report: (dir, options) => npmAuditReport(path.join(ROOT, dir), options),
+    readBase: (dir) => readAuditBase(mergeBase, dir, io),
+  });
   for (const [title, findings] of [
     ['blocking', verdict.blocking],
     ['reported only', verdict.reported],

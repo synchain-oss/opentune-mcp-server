@@ -377,6 +377,32 @@ export function auditVerdict(packages, { shipped = [] } = {}) {
   return { blocking, reported, baseNotes };
 }
 
+/**
+ * Reads the reports of every package in AUDIT_PACKAGES and judges them. gates.mjs passes npm and
+ * git in, so that what is read for which package, and that the inlined packages reach the
+ * verdict, is tested with planted reports like the rules themselves.
+ * @param {{
+ *   shipped: string[],
+ *   report: (dir: string, options: { omitDev: boolean }) => Advisory[] | Promise<Advisory[]>,
+ *   readBase: (dir: string) => AuditBase | Promise<AuditBase>,
+ * }} io `shipped`: lockfile paths of the packages the bundle inlines (shippedLockPaths)
+ * @returns {Promise<ReturnType<typeof auditVerdict>>}
+ */
+export async function auditPackages({ shipped, report, readBase }) {
+  if (!shipped?.length) throw new Error('no inlined package was passed: cannot tell what is runtime');
+  const packages = [];
+  for (const dir of AUDIT_PACKAGES) {
+    packages.push({
+      dir,
+      // Only the root ships; the tool packages are judged on their full report alone.
+      runtime: dir === SHIPPING_PACKAGE ? await report(dir, { omitDev: true }) : [],
+      full: await report(dir, { omitDev: false }),
+      base: await readBase(dir),
+    });
+  }
+  return auditVerdict(packages, { shipped });
+}
+
 /** One finding as a short label: `[<dir>: ]<package> <severity> <advisory id>`. */
 export function findingLabel({ dir, advisory }) {
   return `${dir === '.' ? '' : `${dir}: `}${advisory.name} ${advisory.severity} ${advisory.id}`;
