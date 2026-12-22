@@ -148,6 +148,9 @@ which has not been verified against a real build. The package version does not c
 - README, `docs/COMPATIBILITY.md` (a row for upstream `standalone` at `86bf698`, not yet verified against a real build),
   `docs/TROUBLESHOOTING.md` and its Chinese version, `docs/features.md` and its Chinese version, and the workflow skill
   describe the new status and the two behaviours.
+- The Claude review runs on Opus 5.6: `claude-review.yml` passes `model: claude-opus-5-6` to the shared workflow instead of
+  relying on its default, and `review-dispatch.yml` uses the same model. The workflow is now named
+  `Claude PR Review (Opus 5.6)`; the check names are unchanged.
 
 ### Security
 
