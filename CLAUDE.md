@@ -150,4 +150,5 @@ npm run gates
 - AI 代理开 issue:恰好一个 `type/` 加一个 `prio/`,不打 `status/needs-triage`(它只由 issue 模板自动打)。
 - 评审里留到以后做的意见(§3 的「记账」)开 issue 时另加 `source/review`。
 - PR 同样恰好一个 `type/` 加一个 `prio/`,有关联 issue 时沿用它的。
+- Dependabot 的 PR 自动打 `type/deps` + `prio/P3`。`prio/P3` 只是起始值:安全更新由维护者按通告的严重度上调(§7 第 8 条:已有通告仍要尽快修)。
 - 改动冻结面(§5)的 PR 打 `flag/frozen-contract`。它只表示触及冻结契约,不代表已批准,批准后也不摘;等维护者批准期间另加 `status/needs-decision`,批准后摘掉后者。

@@ -5,6 +5,7 @@
 # 依赖升级只在维护者预览与批准后合入。安全更新由仓库的 Dependabot security updates 另行发起。
 # scripts/ 下两个自带 lockfile 的工具包也各有一条 npm 配置，但 open-pull-requests-limit: 0 关掉了每月升级，
 # 只用来给它们的安全更新打上统一标签，所以「每个生态每月一个分组 PR」不变。
+# prio/P3 只是自动打的起始值：Dependabot 不能按严重度打标签，安全更新由维护者分拣时上调（CLAUDE.md §9）。
 # workflow 里的 action 都 pin 了 40 位 SHA，行尾注释写版本号，Dependabot 会连同注释一起更新。
 version: 2
 updates:
