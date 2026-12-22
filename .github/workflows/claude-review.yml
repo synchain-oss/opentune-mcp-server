@@ -3,7 +3,7 @@
 name: Claude PR Review (Opus 5.6)
 
 # Claude 代码审查（Opus 5.6），走维护者订阅 OAuth token（非按量计费 API key）。只审不改。
-# 触发所有 base 分支 —— 子 PR（base = feature/*）上只有 review bot 一定会跑；dev → prod 的晋升 PR 不审。
+# 触发所有 base 分支 —— 叠在 feature/* 分支上的 PR 只有 review bot 一定会跑；dev → prod 的晋升 PR 不审。
 # 本文件只是调用方。审查本体在 Synchain-oss/ci-workflows 的 claude-review.yml（按 40 位 commit SHA 钉住，
 # CLAUDE.md §0 第 3 条），在那里统一维护：
 #   - 只审同仓、非草稿、非 Dependabot 的 PR；fork PR 一律不跑（pull_request 事件不向 fork 下发 secrets），

@@ -3,7 +3,7 @@
 name: Branch Gate
 
 # PR → dev / prod 的两条必需检查之一（另一条是 ci.yml 的 mcp-gate）。job 名固定为 branch-gate，
-# 永不改名、不加 if:；子 PR（base = feature/*）不受本门禁约束（轻量档的 mcp-gate 另查署名）。
+# 永不改名、不加 if:；叠在 feature/* 分支上的 PR 不受本门禁约束（轻量档的 mcp-gate 另查署名）。
 # 判据都在 scripts/ci-checks.mjs 与 scripts/lib/checks.mjs（单测覆盖），这里只传上下文：
 #   ① 来源分支：dev ← 本仓 feat/* / feature/* / dependabot/*；prod ← 本仓 dev；fork PR 可用任意分支名，
 #      但不得用 dev、prod、feature/*（长期分支名，不能冒充晋升）。
