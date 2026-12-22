@@ -1,0 +1,27 @@
+name: 缺陷报告 / Bug report
+description: 报告错误的行为或显示；安全问题请先看 SECURITY.md / Report incorrect behavior or display. For security problems, see SECURITY.md
+labels: [type/bug, status/needs-triage]
+body:
+  - type: textarea
+    id: actual
+    attributes:
+      label: 实际发生了什么？ / What happened?
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: 预期是什么？ / What did you expect?
+    validations:
+      required: true
+  - type: textarea
+    id: reproduction
+    attributes:
+      label: 复现步骤 / Steps to reproduce
+    validations:
+      required: true
+  - type: textarea
+    id: environment
+    attributes:
+      label: 版本与环境 / Version and environment
+      description: 填写本服务版本、OpenTune 版本或构建、MCP 客户端和操作系统，最好附上 `opentune-mcp doctor` 的输出。不要粘贴 OpenTune 发现文件里的令牌，并隐去个人路径。 / Include the server version, the OpenTune version or build, the MCP client, and the OS; the output of `opentune-mcp doctor` helps. Do not paste tokens from OpenTune discovery files, and remove personal paths.

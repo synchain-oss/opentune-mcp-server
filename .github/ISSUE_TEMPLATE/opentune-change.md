@@ -2,6 +2,7 @@
 name: OpenTune change
 about: An OpenTune change that affects the control API (for OpenTune's maintainers and their agents) / 影响控制接口的 OpenTune 改动（给 OpenTune 维护者及其 agent）
 title: 'OpenTune change: '
+labels: 'status/needs-triage'
 ---
 
 <!--
