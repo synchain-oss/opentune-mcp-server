@@ -103,7 +103,7 @@ which has not been verified against a real build. The package version does not c
   compared with the merge base of the target branch; the ones already there are reported. It now also audits
   `scripts/mcpb-tool` and `scripts/claude-cli`, which have lockfiles of their own. Before, one advisory anywhere in the
   development dependencies of the root failed every pull request into `dev`.
-- The shared review workflows are pinned to `v1.3.4`, which moves the PR-Agent image from 0.48.0 to 0.51.0. The Claude
+- The shared review workflows were first moved to `v1.3.4` (now `v2.2.0`, see Security), which moves the PR-Agent image from 0.48.0 to 0.51.0. The Claude
   Haiku PR-Agent now runs at effort `xhigh` (`reasoning_effort: xhigh` in `pr-agent-claude.yml`; the older image
   rejected that value). The DeepSeek PR-Agent keeps the default effort. In the new image the single `/review` run
   replaces the separate review and suggestion comments. `claude-review.yml` has no change in `v1.3.4` and moves
@@ -164,9 +164,11 @@ which has not been verified against a real build. The package version does not c
 
 - `review-dispatch.yml` moves from `claude-code-action` `v1.0.253` to `v1.0.298` (security fixes, GHSA-3p87-cmgv-85j2).
   The new version skips pull requests from forks unless `allow_fork_prs` is set, so the workflow sets it: a maintainer's
-  `/review` keeps working on them. The model, the prompt and the tool lists are unchanged.
+  `/review` keeps working on them. The model and the prompt are unchanged.
 - The shared review workflows are pinned to `v2.2.0` (from `v1.3.4`), which moves their `claude-code-action` to `v1.0.298`
   as well. Each review gets an extra `route` check, skipped by default; the names of the existing checks do not change.
+  `review-dispatch.yml` copies the three tools the shared workflow now denies: `DesignSync`, `EnterWorktree` and
+  `ExitWorktree`.
 - `npm audit` reports no vulnerabilities again, for the root package and for the pinned MCPB tool in
   `scripts/mcpb-tool`. None of the packages below is in the published file (the bundle holds only the two MCP SDK
   packages and `zod`), and `THIRD-PARTY-NOTICES.md` does not change.
