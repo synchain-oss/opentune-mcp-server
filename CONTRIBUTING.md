@@ -34,7 +34,7 @@ git rebase --signoff      # 一段区间
 ## 3. 分支模型
 
 - 默认分支是 `dev`(研发分支);`prod` 是发布分支,版本 tag 打在 `prod` 上。两者都只由维护者在审核后合入。
-- **内部贡献者**:从 `dev` 开 `feat/<slug>` 分支,PR 回 `dev`,由维护者合并。一张卡一条分支一个 PR。原主支线 `feature/v1` 已停用,请不要再从它开分支或往它提 PR。
+- **内部贡献者**:每个功能从最新的 `dev` 新开一条主支线 `feature/<name>`,几条可以并行;从它开子支线 `feat/<slug>`,PR 回同一条 `feature/<name>`,一张卡一条子支线一个 PR。子支线的 PR 在 review 干净、检查全绿后即可合入,请用 merge commit(用 squash 时提交信息里必须写上 `Signed-off-by`)。`feature/<name>` 只经 PR 接收提交,除从 `dev` 新建时的首次推送外请不要直接推(没有分支保护强制)。`feature/<name>` → `dev` 由维护者合并;`feat/*` 也可以直接提 PR 到 `dev`,同样由维护者合并。
 - same-repo 的 PR:到 `dev` 只接受来自 `feat/*` / `feature/*`(外加 `dependabot/*`)的分支;到 `prod` 只接受 `dev`。
 - **外部贡献者**:fork 本仓 → 用**任意分支名**(请不要用 `dev` / `prod` / `feature/*`)→ PR 到 `dev`。
   - fork PR 只跑**无 secrets** 的检查,且需维护者批准 workflow run 后才开始跑。
@@ -60,13 +60,13 @@ lint · 格式检查 · 类型检查 · 单测与覆盖率 · 构建 · 协议�
 
 它输出一张带提交 SHA 的 PASS / FAIL / SKIP 表,请把这张表贴进 PR。
 
-PR → `dev` 在 CI 上跑完整套件与 `branch-gate`。**本地 gates 仍是第一道门**,请不要不跑就提;不带 `--base` 时它与 `origin/dev` 比较,请先 `git fetch`。本仓分支上的提交须是项目身份并带 sign-off(合并提交免 sign-off);fork PR 的提交以你本人的地址签署,本地跑 gates 时加 `-- --allow-external-authors`。
+子支线的 PR(base = `feature/<name>`)在 CI 上只跑轻量档(lint、类型检查、单测、合规、署名);完整套件在 push 到 `dev`、`feature/**` 与 PR → `dev` / `prod` 时跑,`branch-gate` 只在 PR → `dev` / `prod` 时跑。所以**本地 gates 是第一道门**,请不要不跑就提。不带 `--base` 时它与 `origin/dev` 比较;子支线请用 `npm run gates -- --base origin/feature/<name> --exclude origin/dev`。跑之前先 `git fetch`。本仓分支上的提交须是项目身份并带 sign-off(合并提交免 sign-off);fork PR 的提交以你本人的地址签署,本地跑 gates 时加 `-- --allow-external-authors`。
 
 ## 7. 评审流程与期望响应时间
 
 - 维护者一般在 3 个工作日内首次响应;小改动更快,大改动请先开 issue 对齐。
 - 每个 same-repo PR 都会跑自动化 review。**处理完所有 comment,不止 bot 的**:行内评论、review 正文与总结里的条目都算,逐条回复、修改或说明不改的理由,然后 Resolve。bot 的意见不必照单全收,但必须回应。
-- 未解决的对话会阻止合并。PR 的合并由维护者执行,不使用 auto-merge。
+- 到 `dev` / `prod` 的 PR 有未解决的对话就不能合并,且只由维护者合并;不使用 auto-merge。
 - 安全问题**不要**开公开 issue,走 [SECURITY.md](./SECURITY.md)。
 
 ## 8. ★ 冻结契约:哪些 PR 一定不会被接受

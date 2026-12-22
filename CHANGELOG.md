@@ -108,9 +108,10 @@ which has not been verified against a real build. The package version does not c
   `pr-agent-claude.yml`; the older image rejected that value). The DeepSeek PR-Agent keeps the default effort. In the
   new image the single `/review` run replaces the separate review and suggestion comments. `claude-review.yml` has no
   change in `v1.3.4` and moves with the others because the workflow test requires one commit everywhere.
-- Contributors now branch from `dev` and open their pull requests into `dev`; the trunk `feature/v1` is retired. A pull
-  request into `dev` runs the full tier of CI and the branch gate, and `npm run gates` compares with `origin/dev` when
-  no `--base` is given.
+- The permanent trunk `feature/v1` is gone. Each feature gets its own `feature/<name>` branch from `dev`, several can
+  exist side by side, and `feat/<slug>` branches start from their feature branch and go back to it by pull request. The
+  maintainer merges `feature/<name>` into `dev`; a direct pull request from `feat/*` into `dev` stays allowed.
+  `npm run gates` compares with `origin/dev` when no `--base` is given.
 - The description of an undo entry is the text of the undo menu of OpenTune and follows its language: clients must
   not parse it (specification section 15.1, `edit.getHistory`, `undoable`).
 - An export that finds render work still pending, including blocks waiting for a delayed retry, drains it before it
