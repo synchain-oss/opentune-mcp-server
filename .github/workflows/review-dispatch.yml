@@ -14,7 +14,7 @@ name: Review Dispatch
 # 本仓专属的 focus 与 extra_prompt 逐字取自 claude-review.yml，--model 与它的 model 相同（单测比对）。升级中央版本时对照着同步。
 #
 # 检查与使用之间的时间差：fork 作者看到「已收到 /review」后仍可以再推提交，而 action 在 tag 模式下会自己
-# 再 fetch 一次 PR head 并检出（src/github/operations/branch.ts）。所以：
+# 再取一次 PR 的 head SHA 并检出它（src/github/operations/branch.ts）。所以：
 #   ① 先固定 /review 这一刻的 head SHA，workflows 断言与符号链接检查都针对这个提交；
 #   ② 检出任何 PR 代码之前关掉 core.symlinks：之后无论检出哪个提交，符号链接都只会写成普通文件；
 #   ③ action 之后核对它检出的提交与 PR 当前的 head 都还是 ① 的那个 SHA，不是就回帖判作废、job 判红。
@@ -75,8 +75,7 @@ jobs:
 
       # 供密之前的硬断言，都针对此刻固定下来的 head SHA：PR 的改动一旦触及 .github/workflows/，立即中止，
       # 不做 AI 审查；任何一步出错（接口、fetch、合并基）同样中止。断言通过后才把这个提交检出成游离 HEAD。
-      # 不用 gh pr checkout：它会建一个与 PR 分支同名的本地分支并检出，action 随后往同名分支 fetch 时 git
-      # 会拒绝写入当前检出的分支，fork PR 的审查因此失败。
+      # 不用 gh pr checkout：它检出的是 PR 分支当时的最新提交，不一定是上面断言过的那个 SHA。
       - name: Pin the PR head and assert it does not touch workflows
         id: pin
         env:
