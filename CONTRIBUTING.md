@@ -34,7 +34,7 @@ git rebase --signoff      # 一段区间
 ## 3. 分支模型
 
 - 默认分支是 `dev`(研发分支);`prod` 是发布分支,版本 tag 打在 `prod` 上。两者都只由维护者在审核后合入。
-- **内部贡献者**:每个功能从最新的 `dev` 新开一条主支线 `feature/<name>`,几条可以并行;从它开子支线 `feat/<slug>`,PR 回同一条 `feature/<name>`,一张卡一条子支线一个 PR。子支线的 PR 在 review 干净、检查全绿后即可合入,请用 merge commit(用 squash 时提交信息里必须写上 `Signed-off-by`)。`feature/<name>` → `dev` 由维护者合并;`feat/*` 也可以直接提 PR 到 `dev`,同样由维护者合并。
+- **内部贡献者**:每个功能从最新的 `dev` 新开一条主支线 `feature/<name>`,几条可以并行;从它开子支线 `feat/<slug>`,PR 回同一条 `feature/<name>`,一张卡一条子支线一个 PR。子支线的 PR 在 review 干净、检查全绿后即可合入,请用 merge commit(用 squash 时提交信息里必须写上 `Signed-off-by`)。`feature/<name>` 只经 PR 接收提交,除从 `dev` 新建时的首次推送外请不要直接推(没有分支保护强制)。`feature/<name>` → `dev` 由维护者合并;`feat/*` 也可以直接提 PR 到 `dev`,同样由维护者合并。
 - same-repo 的 PR:到 `dev` 只接受来自 `feat/*` / `feature/*`(外加 `dependabot/*`)的分支;到 `prod` 只接受 `dev`。
 - **外部贡献者**:fork 本仓 → 用**任意分支名**(请不要用 `dev` / `prod` / `feature/*`)→ PR 到 `dev`。
   - fork PR 只跑**无 secrets** 的检查,且需维护者批准 workflow run 后才开始跑。
