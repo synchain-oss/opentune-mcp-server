@@ -727,6 +727,13 @@ describe('review-dispatch.yml reviews only the commit it checked', () => {
     expect([...order].sort((a, b) => a - b)).toEqual(order);
   });
 
+  // Without this input the action skips a pull request from a fork and its step still succeeds, so the
+  // job would be green with no review.
+  it('lets the action run on pull requests from forks', () => {
+    const action = steps[stepIndex(steps, /- uses: anthropics\/claude-code-action@/)] ?? '';
+    expect(action).toMatch(/^ {10}allow_fork_prs: "true"$/m);
+  });
+
   it('never checks the PR out by branch name', () => {
     const code = text.split('\n').filter((line) => !line.trim().startsWith('#'));
     expect(code.filter((line) => line.includes('gh pr checkout'))).toEqual([]);
