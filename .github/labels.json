@@ -98,7 +98,7 @@
     {
       "name": "status/in-progress",
       "color": "ededed",
-      "description": "有人在做：打的时候留一条评论写哪台电脑、哪个会话在做；做不下去要摘掉 · Someone is working on it"
+      "description": "有人在做：打的时候留一条评论写明分支或 PR；做不下去要摘掉 · Someone is working on it"
     },
     {
       "name": "status/duplicate",
@@ -173,7 +173,7 @@
     {
       "name": "flag/frozen-contract",
       "color": "9e1c68",
-      "description": "触及冻结的契约（结果格式、阈值、桥接口、存档） · Touches a frozen contract"
+      "description": "触及本仓登记的冻结契约，范围见各仓 CLAUDE.md · Touches a frozen contract"
     },
     {
       "name": "area/tools",
