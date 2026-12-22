@@ -613,6 +613,9 @@ describe('review-dispatch.yml gives the review of claude-review.yml behind a she
           return [m?.[1] ?? line, m?.[2] ?? ''] as const;
         }),
     );
+    // Both review channels run the same model; it is written once in each workflow.
+    expect(flags.get('--model')).toMatch(/^claude-/);
+    expect(flags.get('--model')).toBe(inputOf(review, 'model'));
     expect(flags.get('--tools')).toBe('Read,Glob,Grep');
     expect(flags.get('--allowedTools')?.split(',').sort()).toEqual([
       'Glob',

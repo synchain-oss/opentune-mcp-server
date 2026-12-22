@@ -1,8 +1,8 @@
 # SPDX-FileCopyrightText: Copyright (c) 2026 Synchain
 # SPDX-License-Identifier: MIT
-name: Claude PR Review (Opus 5.5)
+name: Claude PR Review (Opus 5.6)
 
-# Claude 代码审查（Opus 5.5），走维护者订阅 OAuth token（非按量计费 API key）。只审不改。
+# Claude 代码审查（Opus 5.6），走维护者订阅 OAuth token（非按量计费 API key）。只审不改。
 # 触发所有 base 分支 —— 叠在 feature/* 分支上的 PR 只有 review bot 一定会跑；dev → prod 的晋升 PR 不审。
 # 本文件只是调用方。审查本体在 Synchain-oss/ci-workflows 的 claude-review.yml（按 40 位 commit SHA 钉住，
 # CLAUDE.md §0 第 3 条），在那里统一维护：
@@ -14,8 +14,8 @@ name: Claude PR Review (Opus 5.5)
 #     的读取）；托管的追踪评论与行内评论是仅有的写出口。
 #   - PR 含被 git 跟踪的符号链接时拒审，检查之后关掉 core.symlinks（action 再检出的提交里的链接只会是
 #     普通文件）；diff 与 PR 元数据预先写进 .ot-review/；并发与 timeout。
-# 这里只放本仓专属的审查重点（focus）与其余 prompt（extra_prompt）。review-dispatch.yml 的 prompt 逐字
-# 包含这两段（单测比对），改动时两边同步。
+# 这里只放本仓专属的审查重点（focus）与其余 prompt（extra_prompt），以及所用模型（model）。
+# review-dispatch.yml 的 prompt 逐字包含前两段（单测比对），改动时两边同步。
 on:
   pull_request:
     types: [opened, synchronize, reopened, ready_for_review]
@@ -33,6 +33,7 @@ jobs:
       actions: read # action 挂只读的 mcp__github_ci__* 工具（查 CI 状态与 run 详情），不构成写出口
     uses: Synchain-oss/ci-workflows/.github/workflows/claude-review.yml@5d411aa54da0f04eb7fd0ded19e804b79c1d7dde # v1.3.4
     with:
+      model: claude-opus-5-6
       # 插在中央 prompt 的「重点关注:」之下，按优先级排列。
       focus: |
         1. **stdout 污染**：stdout 只承载 MCP 协议帧；服务代码里 console.log、被打包依赖写 stdout = 【红旗】。
