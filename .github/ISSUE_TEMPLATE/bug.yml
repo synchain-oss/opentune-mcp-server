@@ -24,4 +24,4 @@ body:
     id: environment
     attributes:
       label: 版本与环境 / Version and environment
-      description: 填写本服务版本、OpenTune 版本或构建、MCP 客户端和操作系统。 / Include the server version, the OpenTune version or build, the MCP client, and the OS.
+      description: 填写本服务版本、OpenTune 版本或构建、MCP 客户端和操作系统，最好附上 `opentune-mcp doctor` 的输出。不要粘贴 OpenTune 发现文件里的令牌，并隐去个人路径。 / Include the server version, the OpenTune version or build, the MCP client, and the OS; the output of `opentune-mcp doctor` helps. Do not paste tokens from OpenTune discovery files, and remove personal paths.
