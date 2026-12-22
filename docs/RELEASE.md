@@ -42,11 +42,22 @@ Every file comes with a `.sha256` file, and the release notes list the same dige
 3. Optional dry run: start `release.yml` by hand (`workflow_dispatch`) on the branch. It runs the full CI, builds the
    four packages and the notes, checks the notes for AI attribution, and uploads everything as a workflow artifact
    for seven days. A dry run never creates a release and never writes to the repository.
-4. The maintainer tags the `prod` commit `v<version>` and pushes the tag. `release.yml` checks that the tag names the
+4. Right before tagging, look for open release blockers. The first two commands only prove that the labels exist,
+   because searching for a label that does not exist also returns an empty list. If either search lists an issue, stop
+   the release until that issue is closed. A command that fails (404 for a missing label) does not count as a pass.
+
+   ```bash
+   gh api repos/synchain-oss/opentune-mcp-server/labels/flag%2Frelease-blocker --jq .name
+   gh api repos/synchain-oss/opentune-mcp-server/labels/prio%2FP0 --jq .name
+   gh issue list -R synchain-oss/opentune-mcp-server --search "is:issue is:open label:flag/release-blocker"
+   gh issue list -R synchain-oss/opentune-mcp-server --search "is:issue is:open label:prio/P0"
+   ```
+
+5. The maintainer tags the `prod` commit `v<version>` and pushes the tag. `release.yml` checks that the tag names the
    package version and is on `prod`, runs the full CI through `workflow_call`, checks that `compatibility.json` has a
    record for the version, builds the packages, checks every `.sha256`, and creates a **draft** release with the four
    packages, their `.sha256` files and the generated notes (which open with "Works with OpenTune").
-5. The maintainer reviews the draft and publishes it. Only then does the marketplace serve the new plugin. Publishing
+6. The maintainer reviews the draft and publishes it. Only then does the marketplace serve the new plugin. Publishing
    the npm package is a separate, approved step and not part of `release.yml` yet.
 
 ### Which OpenTune build goes with this release
