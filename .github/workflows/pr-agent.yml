@@ -2,7 +2,7 @@
 # SPDX-License-Identifier: MIT
 name: PR Agent (DeepSeek V4.1 Flash)
 
-# PR-Agent（describe / review / improve），DeepSeek V4.1 Flash 经 OpenCode Go 网关，按量计费。
+# PR-Agent（describe / review），DeepSeek V4.1 Flash 经 OpenCode Go 网关，按量计费。
 # 本文件只是调用方：模型、输出与输入上限、超时（不重试、无 fallback 模型）、按 digest 锁定的 pr-agent 镜像、
 # draft / fork / bot PR 与晋升 PR 的跳过、并发与 timeout 都在 Synchain-oss/ci-workflows 的 pr-agent.yml 里
 # 统一维护；这里只放本仓专属的开关、ignore 列表与不可信数据声明。
@@ -25,10 +25,10 @@ jobs:
       contents: read # 故意不给 contents: write，收窄爆炸半径
       issues: write
       pull-requests: write
-    uses: Synchain-oss/ci-workflows/.github/workflows/pr-agent.yml@070537914c9af4c2742b8fc5c7f63e06daef82ae # v1.3.3
+    uses: Synchain-oss/ci-workflows/.github/workflows/pr-agent.yml@5d411aa54da0f04eb7fd0ded19e804b79c1d7dde # v1.3.4
     with:
       provider: opencode-go
-      # review / improve 每次发新评论，不改上一条：pr-agent-claude.yml 在 PR → dev 上也发评论，而持久模式会改写
+      # review 每次发新评论，不改上一条：pr-agent-claude.yml 在 PR → dev 上也发评论，而持久模式会改写
       # 最新一条带 pr-agent 标记的评论（不管是哪个 PR-Agent 写的），会把它的评论覆盖掉（单测比对）。
       persistent_comments: false
       # pr-agent 的 ignore.glob（fnmatch，* 也跨 /）：只排除锁文件与生成的 docs/reference.md；
