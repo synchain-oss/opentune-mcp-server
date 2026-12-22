@@ -11,7 +11,7 @@ name: Review Dispatch
 # 本文件不调用 Synchain-oss/ci-workflows：那里的 claude-review.yml 只接 pull_request 事件，手动的
 # deepseek-review.yml 拒审 fork PR，也没有下面的固定 SHA 与事后核对。所以本文件自带完整的审查步骤；
 # prompt 骨架与工具边界（claude_args）照抄中央 claude-review.yml（钉的版本见 claude-review.yml 的 uses: 行），
-# 本仓专属的 focus 与 extra_prompt 逐字取自 claude-review.yml（单测比对）。升级中央版本时对照着同步。
+# 本仓专属的 focus 与 extra_prompt 逐字取自 claude-review.yml，--model 与它的 model 相同（单测比对）。升级中央版本时对照着同步。
 #
 # 检查与使用之间的时间差：fork 作者看到「已收到 /review」后仍可以再推提交，而 action 在 tag 模式下会自己
 # 再 fetch 一次 PR head 并检出（src/github/operations/branch.ts）。所以：
@@ -264,7 +264,7 @@ jobs:
           # - prompt 骨架与 claude_args 照抄中央 claude-review.yml（见文件头）；本仓专属的 focus（「重点关注:」之下）
           #   与 extra_prompt（prompt 的最后一段，以不可信数据声明结尾）逐字取自 claude-review.yml，只有 PR NUMBER
           #   那行按本事件取 github.event.issue.number。
-          #   改动时同步（test/unit/workflows.test.ts 比对 focus / extra_prompt，并核对这里的工具边界）。
+          #   改动时同步（test/unit/workflows.test.ts 比对 focus / extra_prompt 与模型，并核对这里的工具边界）。
           claude_args: |
             --model claude-opus-5-6
             --tools "Read,Glob,Grep"
