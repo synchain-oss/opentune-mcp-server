@@ -2,6 +2,8 @@
 
 - Status: accepted
 - Date: 2026-10-16
+- Note (2026-12-21): the trunk `feature/v1` named below is retired and `dev` is the only working branch. The decision is
+  unchanged.
 
 ## Context
 

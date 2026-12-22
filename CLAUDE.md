@@ -37,10 +37,10 @@
 
 ## 1. 分支模型与工作流程
 
-- `dev` 为默认分支;`prod` 为发布分支,版本 tag(`v*`)打在 `prod` 上。主支线 `feature/v1`;子支线 `feat/<任务ID>-<slug>`,一张卡一条子支线一个 PR,子 PR 的 base 是 `feature/*`。
-- 主支线 → `dev`、`dev` → `prod`:只在维护者预览并明确批准之后进行。
+- `dev` 为默认分支;`prod` 为发布分支,版本 tag(`v*`)打在 `prod` 上。`dev` 是唯一的工作分支:从 `dev` 开 `feat/<slug>`,一张卡一条分支一个 PR,PR 的 base 是 `dev`。原主支线 `feature/v1` 已停用,不再从它开分支,也不再往它提 PR。
+- PR → `dev` 由维护者合并;`dev` → `prod` 只在维护者预览并明确批准之后进行。
 - same-repo PR 到 `dev` 只接受 `feat/*` / `feature/*` / `dependabot/*` 来源;到 `prod` 只接受 `dev`。
-- fork PR:任意分支名,但不得是 `dev` / `prod` / `feature/v1`;只跑无 secrets 的检查(需维护者批准 workflow run);review bot 不自动跑(维护者用 `/review` 触发);`external` label 由维护者手工加。
+- fork PR:任意分支名,但不得是 `dev` / `prod` / `feature/*`;只跑无 secrets 的检查(需维护者批准 workflow run);review bot 不自动跑(维护者用 `/review` 触发);`external` label 由维护者手工加。
 - **AI 代理不做的事**(只由维护者执行):合并 PR、打 tag、推 `dev` / `prod`、任何强推或删除分支 / tag、`npm publish` 与 `gh release …`、修改仓库设置 / 分支保护 / 规则集 / 环境 / secret、批准 deployment。
 - 暂存只用显式路径:`git add -- <路径>`;不用 `git add -A` / `git add .`。
 - 禁止 `--no-verify`、`git commit -n`、修改或临时覆盖 `core.hooksPath`、定义 git / gh 别名。钩子拒绝时读原因、改正,不要绕过。
@@ -48,7 +48,7 @@
 
 ## 2. 提 PR 前的本地 Gates
 
-子 PR(base = `feature/**`)上 CI 只跑轻量档,完整套件只在 PR → `dev` / `prod` 与 push 主支线时跑,所以本地 gates 是第一道门。一键:
+PR → `dev` 在 CI 上跑完整套件与 `branch-gate`;本地 gates 仍是第一道门,先在本地跑过再推(不带 `--base` 时与 `origin/dev` 比较)。一键:
 
 ```bash
 npm run gates
@@ -63,7 +63,7 @@ npm run gates
 ## 3. 评审规则
 
 - **处理完所有 comment,不止 bot 的**:行内评论、review 正文、总结里的条目,所有提交 SHA 上的都算。逐条回复、修改或说明不改的理由,然后 Resolve。bot 的意见不必照单全收,但必须回应。
-- 未解决的对话会阻止合并(`dev` / `prod` / `feature/v1` 都要求对话已解决)。
+- 未解决的对话会阻止合并(`dev` / `prod` 都要求对话已解决)。
 - 一轮修复一次推送:把本轮接受的修改一起提交、跑 gates、只推一次,避免每条评论各推一次触发多轮 review。
 - 合并前置:head SHA 上的 Claude review 成功完成并发出总结;所有线程都已处置;该 SHA 的检查全绿。只有维护者能豁免 review。`dev` → `prod` 的晋升 PR 与 Dependabot 的 PR 不自动审(见 §4),需要时由维护者评论 `/review`(改动 `.github/workflows/` 的 PR 会被 `/review` 拒审,只能人工审)。
 - review 分级:【红旗】必须解决;【重要】逐条裁决;【建议】可顺手修或记账。
@@ -74,12 +74,12 @@ npm run gates
 
 | workflow | 触发 | 说明 |
 | --- | --- | --- |
-| `ci.yml` | PR → `dev` / `prod`(完整);PR → `feature/**`(轻量:单条 ubuntu 跑 lint / 类型检查 / 单测 / 合规 / 署名);push → `dev`、`feature/**`(完整) | `checks`(ubuntu × Node 22/24 + windows × Node 24;覆盖率在 ubuntu Node 24 上强制)、`protocol`(ubuntu + windows:stdio `tools/list` 对 golden、Inspector CLI `--strict`、契约向量对 mock、场景转录、instructions 快照、token 金丝雀、体积门禁、每个 op / 动作枚举值至少一个成功向量、规范方法闭包)、`package`(bundle 形状;空目录安装 tarball 后 `tools/list`;`mcpb validate`)、`audit`(运行时依赖(含被 bundle 内联的包)high 及以上阻断;其余通告,含 devDependencies 与 `scripts/` 下的工具包,只在相对 base 新出现时阻断,已有的写进 step summary)、`compliance`(gitleaks、reuse lint、隐私、禁止新增音频文件、署名)、`docs`(README 中英结构一致、`docs/reference.md` 与生成结果一致、每个错误 kind / 状态 / doctor 检查 ID 都有 TROUBLESHOOTING 锚点);聚合 job `mcp-gate`(`if: always()`,唯一必需的 CI 检查) |
+| `ci.yml` | PR → `dev` / `prod`(完整;日常 PR 都走这一档);PR → `feature/**`(轻量,日常流程不用:单条 ubuntu 跑 lint / 类型检查 / 单测 / 合规 / 署名);push → `dev`、`feature/**`(完整) | `checks`(ubuntu × Node 22/24 + windows × Node 24;覆盖率在 ubuntu Node 24 上强制)、`protocol`(ubuntu + windows:stdio `tools/list` 对 golden、Inspector CLI `--strict`、契约向量对 mock、场景转录、instructions 快照、token 金丝雀、体积门禁、每个 op / 动作枚举值至少一个成功向量、规范方法闭包)、`package`(bundle 形状;空目录安装 tarball 后 `tools/list`;`mcpb validate`)、`audit`(运行时依赖(含被 bundle 内联的包)high 及以上阻断;其余通告,含 devDependencies 与 `scripts/` 下的工具包,只在相对 base 新出现时阻断,已有的写进 step summary)、`compliance`(gitleaks、reuse lint、隐私、禁止新增音频文件、署名)、`docs`(README 中英结构一致、`docs/reference.md` 与生成结果一致、每个错误 kind / 状态 / doctor 检查 ID 都有 TROUBLESHOOTING 锚点);聚合 job `mcp-gate`(`if: always()`,唯一必需的 CI 检查) |
 | `branch-gate.yml` | PR → `dev` / `prod`(含 `edited`) | 分支命名(`dev` ← `feat/*` / `feature/*` / `dependabot/*`;`prod` ← `dev`)、fork 来源规则、DCO(豁免合并提交)、冻结契约守卫(§5)、PR 正文与提交的署名检查、same-repo PR 的提交身份白名单。job 名固定为 `branch-gate`,不加 `if:` |
 | 署名检查 | PR → `feature/**`(含 `edited`) | 在 `ci.yml` 轻量档的 `light` job 里检查提交与 PR 标题 / 正文,结果汇入 `mcp-gate`。同仓分支开到 `feature/**` 时检查范围是 `origin/<base>..HEAD` 再减去默认分支上已有的提交(把 `dev` 合回主支线的子 PR 不会因 `dev` 上的 Dependabot 提交变红):默认分支上的提交都过了 `dev` 的必需检查与 `branch-gate`,不是本 PR 带来的,与 push 到主支线时的放宽对齐;PR 自己的提交(含把 `dev` 合回来的合并提交)仍按严格规则(只许项目身份)。取不到默认分支时报错,不退回不排除。到 `dev` / `prod` 的 PR、fork PR、Dependabot 的 PR 不变 |
 | `claude-review.yml` | 所有 same-repo、非草稿、非 Dependabot 的 PR;`dev` → `prod` 的晋升 PR 不审 | 薄调用方:调用 `Synchain-oss/ci-workflows` 的 `claude-review.yml`(钉 40 位 commit SHA,注释写 tag),本仓只传 `model`、`focus` 与 `extra_prompt`;检查名 `claude-pr-review / review`。中央 workflow:Claude Opus 5.6(由本仓传入的 `model` 指定)走维护者订阅 OAuth token;评论用本 job 的 `GITHUB_TOKEN`(无 `id-token`,job 级 `contents: read`);模型无 shell,只有 Read / Glob / Grep 与行内评论工具,另有 deny 列表;PR 含被 git 跟踪的符号链接时拒审,检查之后关掉 `core.symlinks`(action 再检出的提交里的链接只会是普通文件);diff 预先写进 `.ot-review/`。中文分级;MCP 专项:stdout 污染、schema 兼容、描述即 prompt、路径与覆盖、提示注入、回环与 token、错误可操作性、结果清晰约定;`extra_prompt` 是 prompt 的最后一段,以不可信数据声明结尾 |
 | `review-dispatch.yml` | `issue_comment`:`/review`,评论者 ∈ {OWNER, MEMBER, COLLABORATOR} | fork PR 的人工触发 AI review(也可用于中央 workflow 不审的 Dependabot PR);固定 `/review` 时的 head SHA 并按它核对:diff 碰到 `.github/workflows/` 即中止、含符号链接即拒审;检出 PR 代码之前关掉 `core.symlinks`;action 之后核对模型读到的提交与 PR head 仍是该 SHA,否则回帖判作废;只有 `/review` 评论进入并发组。不调用中央 workflow(中央 claude-review 只接 `pull_request`,中央 deepseek-review 拒审 fork PR):prompt 骨架与工具边界照抄中央 `claude-review.yml`,`focus` 与 `extra_prompt` 逐字取自本仓 `claude-review.yml`(单测比对) |
-| `pr-agent.yml` | PR → `dev`(触发器 `branches: [dev]`) | 薄调用方:调用中央 `pr-agent.yml`(`provider: opencode-go`,DeepSeek V4.1 Flash,按量计费;模型、无 fallback、超时不重试、按 digest 锁定的镜像都在中央),检查名 `pr-agent / pr-agent`;仓库变量 `ENABLE_PR_AGENT == 'true'` 才运行(默认关);`persistent_comments: false`:review / improve 每次发新评论(`pr-agent-claude.yml` 在 PR → `dev` 上也发评论,持久模式会改写最新一条带 pr-agent 标记的评论,把它的评论覆盖掉);`ignore_globs` 只排除锁文件与生成的 `docs/reference.md`;`extra_instructions` 带不可信数据声明;永不设为必需 |
+| `pr-agent.yml` | PR → `dev`(触发器 `branches: [dev]`) | 薄调用方:调用中央 `pr-agent.yml`(`provider: opencode-go`,DeepSeek V4.1 Flash,按量计费;模型、无 fallback、超时不重试、按 digest 锁定的镜像都在中央),检查名 `pr-agent / pr-agent`;仓库变量 `ENABLE_PR_AGENT == 'true'` 才运行(默认关);`persistent_comments: false`:review 每次发新评论(`pr-agent-claude.yml` 在 PR → `dev` 上也发评论,持久模式会改写最新一条带 pr-agent 标记的评论,把它的评论覆盖掉);`ignore_globs` 只排除锁文件与生成的 `docs/reference.md`;`extra_instructions` 带不可信数据声明;永不设为必需 |
 | `pr-agent-claude.yml` | 所有 base 的 PR;`dev` → `prod` 的晋升 PR 不审 | 交叉验证的第二个 PR-Agent:调用中央 `pr-agent.yml`(`provider: anthropic`,Claude Haiku 5.5,组织 secret `CLAUDE_API_KEY_FOR_PR_REVIEW`,按量计费),检查名 `pr-agent-claude / pr-agent`;与 `pr-agent.yml` 共用 `ENABLE_PR_AGENT` 开关;PR → `dev` 上为次审(不改 PR 描述、评论不持久,免得两个 PR-Agent 互相覆盖);ignore 列表与声明同 `pr-agent.yml`(单测比对);永不设为必需 |
 | `release.yml` | push tag `v*`;`workflow_dispatch`(在分支上永远 dry-run) | gate:经 `workflow_call` 跑全套 CI;build job(无 `id-token`、`contents: read`):校验 tag 与 `package.json` 一致且位于 `prod`,bundle、`npm pack`、MCPB、插件 zip、skills zip 及各自的 `.sha256`,生成的正文过署名检查;draft job(唯一有 `contents: write`,不检出代码)只建草稿 Release。转正与 npm 发布不在本 workflow 里,按 `docs/RELEASE.md` 由维护者手工进行。**规划中**:改由 CI 经 OIDC trusted publishing 发布 npm(带 provenance;目前按 `docs/RELEASE.md` 手工发布),以及 `server.json` 的生成与发布(MCP Registry,目前 build 不生成 `server.json`) |
 | `dependabot.yml` | – | actions 每月;npm 每月分组;每个生态同时最多一个分组 PR |
@@ -94,7 +94,7 @@ npm run gates
 
 **冻结面**:`spec/otcp/v1/**`(OTCP 规范:`PROTOCOL.md`、`methods/*.schema.json`、`vectors/`、`SECURITY.md`、`LICENSE`、`CHANGELOG.md`)、`test/golden/**`(工具目录、输出与摘要的 golden)、MCP instructions 快照。
 
-改动冻结面必须:① 先获维护者明确批准;② 在**同一个 PR** 里写变更文档 `docs/contract-changes/<YYYYMMDD>-<slug>.md`(背景、逐文件改动表、新旧客户端与服务端如何互通);③ 改 `spec/**` 时同步 `spec/otcp/v1/CHANGELOG.md`。机器强制 = `branch-gate` 的冻结契约守卫(只在 PR → `dev` / `prod` 上跑);子 PR 不跑 `branch-gate`,同样要自觉附上变更文档。
+改动冻结面必须:① 先获维护者明确批准;② 在**同一个 PR** 里写变更文档 `docs/contract-changes/<YYYYMMDD>-<slug>.md`(背景、逐文件改动表、新旧客户端与服务端如何互通);③ 改 `spec/**` 时同步 `spec/otcp/v1/CHANGELOG.md`。机器强制 = `branch-gate` 的冻结契约守卫(只在 PR → `dev` / `prod` 上跑);base 是其他分支的 PR 不跑 `branch-gate`,同样要自觉附上变更文档。
 
 - **只有规范卡改 `spec/**`**。实现卡发现规范需要改动时,停下来,在 PR 描述里写明需要的规范改动,交维护者决定;不要在实现 PR 里顺手改规范。
 - 版本:规范单独打 tag `spec-vMAJOR.MINOR.PATCH`(预发布 `-rc.N`),线上只传 `MAJOR.MINOR`;minor 只做追加,删除 / 改名 / 改语义或单位只能进新的 major。错误类别、告警码、原因码的注册表只追加,客户端必须接受未知代码。每个方法与向量标注 `capability` 与 `since`;方法 schema 用 JSON Schema 2020-12。
