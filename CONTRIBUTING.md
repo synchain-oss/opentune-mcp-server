@@ -34,9 +34,9 @@ git rebase --signoff      # 一段区间
 ## 3. 分支模型
 
 - 默认分支是 `dev`(研发分支);`prod` 是发布分支,版本 tag 打在 `prod` 上。两者都只由维护者在审核后合入。
-- **内部贡献者**:主支线是 `feature/v1`;从它开 `feat/<任务ID>-<slug>` 子支线,PR 回 `feature/v1`。一张卡一条子支线一个 PR。主支线经维护者预览并明确批准后,才合入 `dev`。
+- **内部贡献者**:从 `dev` 开 `feat/<slug>` 分支,PR 回 `dev`,由维护者合并。一张卡一条分支一个 PR。原主支线 `feature/v1` 已停用,请不要再从它开分支或往它提 PR。
 - same-repo 的 PR:到 `dev` 只接受来自 `feat/*` / `feature/*`(外加 `dependabot/*`)的分支;到 `prod` 只接受 `dev`。
-- **外部贡献者**:fork 本仓 → 用**任意分支名**(请不要用 `dev` / `prod` / `feature/v1`)→ PR 到 `dev`。
+- **外部贡献者**:fork 本仓 → 用**任意分支名**(请不要用 `dev` / `prod` / `feature/*`)→ PR 到 `dev`。
   - fork PR 只跑**无 secrets** 的检查,且需维护者批准 workflow run 后才开始跑。
   - AI review 不会对 fork PR 自动运行;需要时由维护者在 PR 上评论 `/review` 触发。
   - 维护者会手工加 `external` label。
@@ -60,7 +60,7 @@ lint · 格式检查 · 类型检查 · 单测与覆盖率 · 构建 · 协议�
 
 它输出一张带提交 SHA 的 PASS / FAIL / SKIP 表,请把这张表贴进 PR。
 
-子 PR(base = `feature/**`)上 CI 只跑轻量档(lint、类型检查、单测、合规、署名);完整套件只在 PR → `dev` / `prod` 与 push 到主支线时跑。所以**本地 gates 是子 PR 的第一道门**,请不要不跑就提。署名与身份检查只看子 PR 自己带来的提交:默认分支(`dev`)上已有的提交不重查(例如把 `dev` 合回主支线的子 PR),子 PR 自己的提交与合并提交仍须是项目身份并带 sign-off(合并提交免 sign-off)。
+PR → `dev` 在 CI 上跑完整套件与 `branch-gate`。**本地 gates 仍是第一道门**,请不要不跑就提;不带 `--base` 时它与 `origin/dev` 比较,请先 `git fetch`。本仓分支上的提交须是项目身份并带 sign-off(合并提交免 sign-off);fork PR 的提交以你本人的地址签署,本地跑 gates 时加 `-- --allow-external-authors`。
 
 ## 7. 评审流程与期望响应时间
 
@@ -71,7 +71,7 @@ lint · 格式检查 · 类型检查 · 单测与覆盖率 · 构建 · 协议�
 
 ## 8. ★ 冻结契约:哪些 PR 一定不会被接受
 
-**契约面**:`spec/**`(OTCP 规范)、`test/golden/**`(工具目录、输出与摘要的 golden)、MCP instructions 快照。改动其中任何一处,必须在**同一个 PR** 里附上变更文档 `docs/contract-changes/<YYYYMMDD>-<slug>.md`,并先获维护者明确同意。`branch-gate` 在 PR → `dev` / `prod` 上机器检查这一条;子 PR 不跑 `branch-gate`,同样要自觉附上。
+**契约面**:`spec/**`(OTCP 规范)、`test/golden/**`(工具目录、输出与摘要的 golden)、MCP instructions 快照。改动其中任何一处,必须在**同一个 PR** 里附上变更文档 `docs/contract-changes/<YYYYMMDD>-<slug>.md`,并先获维护者明确同意。`branch-gate` 在 PR → `dev` / `prod` 上机器检查这一条;base 是其他分支的 PR 不跑 `branch-gate`,同样要自觉附上。
 
 以下改动不会被接受:
 

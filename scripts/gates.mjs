@@ -11,7 +11,7 @@
 //            checked for attribution, sign-off and identity, and the files that are new since
 //            the merge base, or added by a commit in the range and removed again, must not be
 //            audio; npm audit blocks an advisory below the runtime level only when it is new
-//            since the merge base with <ref> (default: origin/feature/v1)
+//            since the merge base with <ref> (default: origin/dev)
 //   --exclude
 //            leave the commits reachable from <ref> out of the attribution, sign-off and identity
 //            check (repeatable; each must exist). CI passes the default branch for a pull request
@@ -89,7 +89,7 @@ import {
 } from './lib/checks.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
-const DEFAULT_BASE = 'origin/feature/v1';
+const DEFAULT_BASE = 'origin/dev';
 const BUNDLE = 'dist/opentune-mcp.mjs';
 const PATTERNS_FILE = 'scripts/attribution-patterns.txt';
 const PATTERNS_SHA_FILE = 'scripts/attribution-patterns.sha256';

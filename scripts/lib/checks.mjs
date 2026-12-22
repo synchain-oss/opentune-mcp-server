@@ -895,7 +895,7 @@ export function checkNoNewAudio(added) {
  * a merge would keep). Each comes with the first bytes of the blob from every commit that added it.
  * A path whose blob at HEAD is the added one is left to the working-tree scan. Known limit: `git
  * log` without -m does not list files that a merge commit itself brings in.
- * @param {string} range e.g. "origin/feature/v1..HEAD"
+ * @param {string} range e.g. "origin/dev..HEAD"
  * @param {{ git: (args: string[]) => string, headPaths: Iterable<string>,
  *   blobHead: (spec: string, bytes: number) => Promise<Uint8Array> }} io
  *   git runs in the repository and returns stdout; blobHead reads the first bytes of `spec`

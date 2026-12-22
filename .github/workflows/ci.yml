@@ -11,7 +11,8 @@ name: CI
 #   protocol（ubuntu + windows）、macos（macos-15 × Node 24：单测 + stdio 冒烟）、package、plugin（Claude Code 插件组装与 claude plugin validate、
 #   skills zip、各 skill 自带的 Python 测试）、audit、compliance、docs。release.yml 经 workflow_call
 #   调用本 workflow，跑的也是完整档。
-# - 轻量档：PR → feature/**（子 PR）。单条 ubuntu job：lint、format、typecheck、单测 + 覆盖率、隐私、
+#   日常 PR 都开到 dev，走完整档。
+# - 轻量档：PR → feature/**（日常流程不用，只在 PR 叠在另一条 feature/* 分支上时出现）。单条 ubuntu job：lint、format、typecheck、单测 + 覆盖率、隐私、
 #   gitleaks、禁止新增音频文件、提交署名 / sign-off / 身份、PR 标题与正文署名、pull_request_target 零命中、
 #   skills zip 的校验（只读文件，几秒钟）。
 #   gitleaks 在轻量档也跑：子 PR 一推上来密钥就已在远端，不能等到合入 dev 才发现。

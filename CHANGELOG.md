@@ -103,6 +103,14 @@ which has not been verified against a real build. The package version does not c
   compared with the merge base of the target branch; the ones already there are reported. It now also audits
   `scripts/mcpb-tool` and `scripts/claude-cli`, which have lockfiles of their own. Before, one advisory anywhere in the
   development dependencies of the root failed every pull request into `dev`.
+- The shared review workflows are pinned to `v1.3.4`, which moves the PR-Agent image from 0.48.0 to 0.51.0. The Claude
+  Haiku PR-Agent now runs at effort `xhigh` (`reasoning_effort: xhigh` in `pr-agent-claude.yml`; the older image
+  rejected that value). The DeepSeek PR-Agent keeps the default effort. In the new image the single `/review` run
+  replaces the separate review and suggestion comments. `claude-review.yml` has no change in `v1.3.4` and moves
+  with the others because the workflow test requires one commit everywhere.
+- Contributors now branch from `dev` and open their pull requests into `dev`; the trunk `feature/v1` is retired. A pull
+  request into `dev` runs the full tier of CI and the branch gate, and `npm run gates` compares with `origin/dev` when
+  no `--base` is given.
 - The description of an undo entry is the text of the undo menu of OpenTune and follows its language: clients must
   not parse it (specification section 15.1, `edit.getHistory`, `undoable`).
 - An export that finds render work still pending, including blocks waiting for a delayed retry, drains it before it
@@ -430,11 +438,6 @@ MCPB package, the Claude Code plugin `opentune` and the skills zip.
   `reference_analysis_timeout` and `reference_analysis_failed` for the reference analysis jobs, and corrections of
   the selection, track deletion, split and merge text and vectors to what OpenTune does. The mock follows (fault
   mode `setReferenceFault`).
-- The shared review workflows are pinned to `v1.3.4`, which moves the PR-Agent image from 0.48.0 to 0.51.0. The Claude
-  Haiku PR-Agent now runs at effort `xhigh` (`reasoning_effort: xhigh` in `pr-agent-claude.yml`; the older image
-  rejected that value). The DeepSeek PR-Agent keeps the default effort. In the new image the single `/review` run
-  replaces the separate review and suggestion comments. `claude-review.yml` has no change in `v1.3.4` and moves
-  with the others because the workflow test requires one commit everywhere.
 - The shared review workflows are pinned to `v1.3.3`. The PR-Agent input budget (`max_model_tokens`) now depends on
   the provider: 500000 for the Claude provider (was 800000), unchanged at 800000 for the others. PR-Agent counts the
   prompt with an OpenAI tokenizer that undercounts Claude tokens, so on a large PR the Claude PR-Agent sent a prompt
