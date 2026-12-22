@@ -162,6 +162,9 @@ which has not been verified against a real build. The package version does not c
 
 ### Security
 
+- `review-dispatch.yml` moves from `claude-code-action` `v1.0.253` to `v1.0.298` (security fixes, GHSA-3p87-cmgv-85j2).
+  The new version skips pull requests from forks unless `allow_fork_prs` is set, so the workflow sets it: a maintainer's
+  `/review` keeps working on them. The model, the prompt and the tool lists are unchanged.
 - `npm audit` reports no vulnerabilities again, for the root package and for the pinned MCPB tool in
   `scripts/mcpb-tool`. None of the packages below is in the published file (the bundle holds only the two MCP SDK
   packages and `zod`), and `THIRD-PARTY-NOTICES.md` does not change.

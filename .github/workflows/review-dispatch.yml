@@ -166,11 +166,14 @@ jobs:
           gh pr view "$PR_NUMBER" -R "$REPO" --json number,title,body,baseRefName,headRefName,headRefOid,commits,files > .ot-review/pr.json
           wc -c .ot-review/*
 
-      - uses: anthropics/claude-code-action@5eb090f3c3afd701a0672cd32981197ca27688f6 # v1.0.253
+      - uses: anthropics/claude-code-action@bbf0250c9672175517039bce8e01e0ec1dfc7b23 # v1.0.298
         with:
           claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
           github_token: ${{ secrets.GITHUB_TOKEN }}
           track_progress: true # 由 action 托管追踪评论，不依赖模型自己去 gh pr comment
+          # action 默认跳过 fork PR（只打一条 warning，步骤仍成功）。审 fork PR 正是本 workflow 的用途，所以显式打开；
+          # 触发条件、固定 SHA 与下面的工具边界都不变。
+          allow_fork_prs: "true"
           prompt: |
             REPO: ${{ github.repository }}
             PR NUMBER: ${{ github.event.issue.number }}
@@ -255,8 +258,9 @@ jobs:
           #   已知前提：/home/runner/work/_actions/**（action 自身的公开代码）对模型可读。
           #   PR 自带的符号链接由前置步骤整体拒绝，之后的检出又关掉了 core.symlinks（见该步骤上方注释），
           #   不依赖 deny 规则对链接的判定。
-          # - 已知前提（检查与使用之间的时间差）：action 在 tag 模式下会再 fetch 一次 PR head 并检出 PR 分支
-          #   （src/github/operations/branch.ts；fork PR 走 pull/N/head），模型读到的提交未必是前置步骤检查的那一份。
+          # - 已知前提（检查与使用之间的时间差）：action 在 tag 模式下会再取一次 PR 的 head SHA 并检出它
+          #   （src/github/operations/branch.ts；head 在 /review 评论之后才推送，或查不到推送时间时，action 自己报错退出），
+          #   模型读到的提交未必是前置步骤检查的那一份。
           #   本 workflow 审 fork PR，由 action 之后的 Verify the reviewed commit 步骤核对，不一致即判作废。
           # - job 有 actions: read 时，action 还会挂只读的 mcp__github_ci__* 工具（查 CI 状态与 run 详情；
           #   download_job_log 只把日志写到本地磁盘，日志里的 secret 已打码），不构成对外写出口。
