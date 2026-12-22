@@ -40,6 +40,7 @@
 - `dev` 为默认分支;`prod` 为发布分支,版本 tag(`v*`)打在 `prod` 上。
 - **主支线** `feature/<name>`:每个功能从最新的 `dev` 新开一条,几个功能可以同时各有一条;不设长期共用的主支线(原来的 `feature/v1` 已删除)。
 - **子支线** `feat/<slug>`:从所属的 `feature/<name>` 拉出,做完提 PR 合回同一条 `feature/<name>`,一张卡一条子支线一个 PR。处理完所有评论、review 干净且检查全绿后可以合入,AI 代理也可以合。用 merge commit 合并;用 squash 时,提交信息里必须写上 `Signed-off-by`,否则主支线上的提交检查会失败。
+- `feature/<name>` 只经 PR 接收提交,不直接推;只有从 `dev` 新建它时的首次推送除外。没有分支保护或规则集强制这一条,要自觉遵守。
 - `feature/<name>` → `dev`、`dev` → `prod` 只由维护者在预览并明确批准之后合并。`feat/*` 也可以直接提 PR 到 `dev`,同样由维护者合并。
 - same-repo PR 到 `dev` 只接受 `feat/*` / `feature/*` / `dependabot/*` 来源;到 `prod` 只接受 `dev`。
 - fork PR:任意分支名,但不得是 `dev` / `prod` / `feature/*`;只跑无 secrets 的检查(需维护者批准 workflow run);review bot 不自动跑(维护者用 `/review` 触发);`source/external` label 由维护者手工加。
@@ -50,7 +51,7 @@
 
 ## 2. 提 PR 前的本地 Gates
 
-子支线的 PR(base = `feature/<name>`)在 CI 上只跑轻量档;完整套件在 push 到 `dev`、`feature/**`(含每次合入之后)与 PR → `dev` / `prod` 时跑,`branch-gate` 只在 PR → `dev` / `prod` 时跑。所以本地 gates 是第一道门,先在本地跑过再推。不带 `--base` 时与 `origin/dev` 比较;子支线要带上所属主支线:`npm run gates -- --base origin/feature/<name>`。一键:
+子支线的 PR(base = `feature/<name>`)在 CI 上只跑轻量档;完整套件在 push 到 `dev`、`feature/**`(含每次合入之后)与 PR → `dev` / `prod` 时跑,`branch-gate` 只在 PR → `dev` / `prod` 时跑。所以本地 gates 是第一道门,先在本地跑过再推。不带 `--base` 时与 `origin/dev` 比较;子支线要带上所属主支线,并排除 `dev` 上已有的提交(与 CI 一致):`npm run gates -- --base origin/feature/<name> --exclude origin/dev`。一键:
 
 ```bash
 npm run gates

@@ -60,7 +60,7 @@ lint · 格式检查 · 类型检查 · 单测与覆盖率 · 构建 · 协议�
 
 它输出一张带提交 SHA 的 PASS / FAIL / SKIP 表,请把这张表贴进 PR。
 
-子支线的 PR(base = `feature/<name>`)在 CI 上只跑轻量档(lint、类型检查、单测、合规、署名);完整套件在 push 到 `dev`、`feature/**` 与 PR → `dev` / `prod` 时跑,`branch-gate` 只在 PR → `dev` / `prod` 时跑。所以**本地 gates 是第一道门**,请不要不跑就提。不带 `--base` 时它与 `origin/dev` 比较;子支线请用 `npm run gates -- --base origin/feature/<name>`。跑之前先 `git fetch`。本仓分支上的提交须是项目身份并带 sign-off(合并提交免 sign-off);fork PR 的提交以你本人的地址签署,本地跑 gates 时加 `-- --allow-external-authors`。
+子支线的 PR(base = `feature/<name>`)在 CI 上只跑轻量档(lint、类型检查、单测、合规、署名);完整套件在 push 到 `dev`、`feature/**` 与 PR → `dev` / `prod` 时跑,`branch-gate` 只在 PR → `dev` / `prod` 时跑。所以**本地 gates 是第一道门**,请不要不跑就提。不带 `--base` 时它与 `origin/dev` 比较;子支线请用 `npm run gates -- --base origin/feature/<name> --exclude origin/dev`。跑之前先 `git fetch`。本仓分支上的提交须是项目身份并带 sign-off(合并提交免 sign-off);fork PR 的提交以你本人的地址签署,本地跑 gates 时加 `-- --allow-external-authors`。
 
 ## 7. 评审流程与期望响应时间
 
