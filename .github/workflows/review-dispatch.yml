@@ -247,7 +247,7 @@ jobs:
           # - track_progress 让 action 在 issue_comment 事件上走 tag 模式（与中央 claude-review.yml 在 pull_request
           #   上相同）；在 pull_request 上实测 --allowedTools 拦不住 Bash，只有 deny 规则生效。所以：
           #   ① --tools 把内置工具收窄到 Read/Glob/Grep（白名单；action 的 MCP 评论工具不受影响）；
-          #   ② --disallowedTools 再兜一层黑名单：Bash、编辑类、联网类、子 agent 、worktree 与定时/通知/消息类工具，以及 DesignSync；
+          #   ② --disallowedTools 再兜一层黑名单：Bash、编辑类、联网类、子 agent、worktree 与定时/通知/消息类工具，以及 DesignSync；
           #   ③ diff 由上一步预先写成文件。黑名单要随 action 升级复查。
           # - 读取用 deny 规则收紧：工作区 .git/（tag 模式会把 GITHUB_TOKEN 写进 origin 的 remote URL，
           #   persist-credentials: false 管不到这一步）、/proc（进程环境变量）、/sys、/run 与指向它的 /var/run、
