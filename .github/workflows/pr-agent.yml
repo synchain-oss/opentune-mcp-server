@@ -8,7 +8,7 @@ name: PR Agent (DeepSeek V4.1 Flash)
 # 统一维护；这里只放本仓专属的开关、ignore 列表与不可信数据声明。
 # - 默认关闭：只有仓库变量 ENABLE_PR_AGENT 为 'true' 时运行（同一个开关也管 pr-agent-claude.yml）。
 #   它永远不是必需检查。
-# - 只审 base = dev 的 PR（PR → dev 的每次推送都会复审）；子 PR（base = feature/*）由 claude-review 审查。
+# - 只审 base = dev 的 PR（PR → dev 的每次推送都会复审）；叠在 feature/* 分支上的 PR 由 claude-review 审查。
 # - 中央 workflow 按 40 位 commit SHA 钉住（CLAUDE.md §0 第 3 条），行尾注释是该提交对应的 tag；
 #   升级时本仓所有调用方一起改（单测要求它们钉同一个 SHA）。
 on:
@@ -31,6 +31,8 @@ jobs:
       # review 每次发新评论，不改上一条：pr-agent-claude.yml 在 PR → dev 上也发评论，而持久模式会改写
       # 最新一条带 pr-agent 标记的评论（不管是哪个 PR-Agent 写的），会把它的评论覆盖掉（单测比对）。
       persistent_comments: false
+      # 不自动打 Review effort / Possible security concern 标签：它们不在 .github/labels.json 的词表里。
+      review_labels: false
       # pr-agent 的 ignore.glob（fnmatch，* 也跨 /）：只排除锁文件与生成的 docs/reference.md；
       # spec/**、test/golden/**、docs/contract-changes/** 等冻结面不排除。与 pr-agent-claude.yml 逐字相同（单测比对）。
       ignore_globs: '["package-lock.json", "**/package-lock.json", "**/*.lock", "docs/reference.md"]'

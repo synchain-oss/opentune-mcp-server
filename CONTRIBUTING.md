@@ -39,7 +39,7 @@ git rebase --signoff      # 一段区间
 - **外部贡献者**:fork 本仓 → 用**任意分支名**(请不要用 `dev` / `prod` / `feature/*`)→ PR 到 `dev`。
   - fork PR 只跑**无 secrets** 的检查,且需维护者批准 workflow run 后才开始跑。
   - AI review 不会对 fork PR 自动运行;需要时由维护者在 PR 上评论 `/review` 触发。
-  - 维护者会手工加 `external` label。
+  - 维护者会手工加 `source/external` label。
   - 本项目**任何 workflow 都不使用 `pull_request_target`**,这是不接受个案豁免的安全禁令;请不要提交「加个 `pull_request_target` 就能给 fork PR 跑 bot 了」的 PR。
 
 ## 4. Commit 规范
@@ -92,3 +92,11 @@ PR → `dev` 在 CI 上跑完整套件与 `branch-gate`。**本地 gates 仍是�
 - 首个 npm 版本由维护者在本地发布 CI 构建、核对过 sha256 的 tarball(npm 无法经 OIDC 创建新包);之后的版本目前也按 `docs/RELEASE.md` 手工发布;改由 CI 经 npm trusted publishing 发布还在规划中。
 - OTCP 规范单独打 `spec-vMAJOR.MINOR.PATCH` tag(预发布为 `-rc.N`),与服务的版本号相互独立。
 - MCP Registry 等目录:等 OpenTune 官方发布版内置控制接口之后再上架。
+
+## 10. 标签
+
+词表见 [.github/labels.json](./.github/labels.json),各标签的判据见[组织标签标准](https://github.com/synchain-oss/ci-workflows/blob/main/labels/README.md)。
+
+- **外部贡献者不用管标签**:issue 和 PR 的标签由维护者分拣时补。
+- 维护者和 AI 代理直接开 issue 时:恰好一个 `type/` 加一个 `prio/`,不打 `status/needs-triage`;评审里留到以后做的意见另加 `source/review`。PR 同样恰好一个 `type/` 加一个 `prio/`。
+- 改动冻结契约(§8)的 PR 打 `flag/frozen-contract`。它不代表已批准;等维护者批准期间另加 `status/needs-decision`。
