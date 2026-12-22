@@ -15,12 +15,12 @@ name: CI
 # - 轻量档：PR → feature/**（日常流程不用，只在 PR 叠在另一条 feature/* 分支上时出现）。单条 ubuntu job：lint、format、typecheck、单测 + 覆盖率、隐私、
 #   gitleaks、禁止新增音频文件、提交署名 / sign-off / 身份、PR 标题与正文署名、pull_request_target 零命中、
 #   skills zip 的校验（只读文件，几秒钟）。
-#   gitleaks 在轻量档也跑：子 PR 一推上来密钥就已在远端，不能等到合入 dev 才发现。
+#   gitleaks 在轻量档也跑：PR 一推上来密钥就已在远端，不能等到合入 dev 才发现。
 #   完整套件在本地 gates 与 PR → dev 上跑。
 # 两档都产生同名聚合检查 mcp-gate（dev / prod 唯一必需的 CI 检查）：按档核对每个 job，该跑的必须
 # success，不该跑的必须 skipped；任一失败、取消或缺席都失败。mcp-gate 不加 paths:。
 #
-# types 含 edited：PR 改了 base（例如子 PR 改投 dev）时按新 base 的档位重跑，不让轻量档的 mcp-gate
+# types 含 edited：PR 改了 base（例如从 feature/* 改投 dev）时按新 base 的档位重跑，不让轻量档的 mcp-gate
 # 结果留在完整档的 PR 上；改 PR 标题 / 正文后也重新核对署名。
 # 本 workflow 不读任何 secret；fork PR（经维护者批准运行）同样可以跑。
 on:
@@ -68,7 +68,7 @@ jobs:
     steps:
       # 提交检查看 PR 自己的提交（不是 GitHub 生成的测试合并提交），并且需要 origin/<base> 与 origin/<默认分支>：
       # 取 PR head、拉全历史（fetch-depth: 0 拉所有分支）。同仓 PR 开到 feature/** 时，默认分支上已有的提交
-      # 不算 PR 带来的（例如把 dev 合回主支线的子 PR），scope 步骤给出 exclude，取不到该分支就报错。
+      # 不算 PR 带来的（例如把 dev 合回该 feature/* 分支的 PR），scope 步骤给出 exclude，取不到该分支就报错。
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: ${{ github.event.pull_request.head.sha }}
