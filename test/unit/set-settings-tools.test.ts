@@ -232,7 +232,7 @@ describe('opentune_set_settings', () => {
     expect(result.sideEffects).toMatchObject({ notesGenerated: { contentId: ids['clip.contentId'] } });
     // The job's result is the write envelope; the renderer turns its recipe into the tool call.
     const rendered = writeBody(result, { tool: 'opentune_set_settings' });
-    expect(revertLine(rendered as Record<string, unknown>)?.restore).toMatchObject({
+    expect(revertLine(rendered)?.restore).toMatchObject({
       tool: 'opentune_set_settings',
     });
   });

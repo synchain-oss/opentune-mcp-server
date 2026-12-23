@@ -105,7 +105,7 @@ describe('checkPluginSources', () => {
   ])('turns red on %s', async (_label, change, message) => {
     const sources = await fresh();
     change(sources);
-    expect(checkPluginSources(sources as Parameters<typeof checkPluginSources>[0]).join('\n')).toContain(message);
+    expect(checkPluginSources(sources).join('\n')).toContain(message);
   });
 });
 

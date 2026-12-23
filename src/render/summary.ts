@@ -177,7 +177,7 @@ function flagsOf(envelope: Json, reRender?: ReRenderState): string[] {
   }
   const undo = isObject(envelope.undo) ? envelope.undo : null;
   // A result that changed nothing has nothing to undo; the no_op reason says only that.
-  if (undo !== null && undo.undoable === false && undo.reason !== 'no_op') {
+  if (undo?.undoable === false && undo.reason !== 'no_op') {
     flags.push(`not undoable: ${undoReasonText(undo.reason)}`);
     flags.push(revertFlag(revertPlan(undo.revert)));
   }

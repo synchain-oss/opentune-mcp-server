@@ -30,6 +30,12 @@ updates:
     groups:
       npm:
         patterns: ["*"]
+    # typescript 的大版本等 typescript-eslint 支持后再升;@types/node 的大版本跟随支持的最低 Node(engines:>=22)。
+    ignore:
+      - dependency-name: typescript
+        update-types: ["version-update:semver-major"]
+      - dependency-name: "@types/node"
+        update-types: ["version-update:semver-major"]
     labels: ["type/deps", "prio/P3"]
     commit-message:
       prefix: chore
