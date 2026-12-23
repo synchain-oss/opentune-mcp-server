@@ -94,7 +94,8 @@ async function ticking<T>(clock: ManualClock | undefined, work: Promise<T>): Pro
 
 /**
  * Cancels a job on a clock that stands still until the mock has answered the cancellation: with the clock running,
- * the job could end while the request is still on its way.
+ * the job could end while the request is still on its way. Then a second passes, in which a job that was not really
+ * cancelled would finish its work.
  */
 async function cancelled(ctx: ToolContext, clock: ManualClock, jobId: string): Promise<Outcome> {
   const scan = await ctx.instances.scan();
@@ -103,7 +104,7 @@ async function cancelled(ctx: ToolContext, clock: ManualClock, jobId: string): P
   const original = session.call.bind(session);
   session.call = async (method: string, params: Record<string, unknown>, timeoutMs: number) => {
     const result = await original(method, params, timeoutMs);
-    if (method === 'job.cancel') clock.advance(0);
+    if (method === 'job.cancel') clock.advance(1000);
     return result;
   };
   try {
@@ -545,9 +546,14 @@ describe('opentune_export_audio', () => {
     const started = body(
       await exportIt(ctx, { kind: 'clip', target: { clip: placementId }, path: out, wait_seconds: 0 }),
     );
+    // The export starts its temporary file; the rename to the target is EXPORT_WRITE_MS away.
+    const temporary = () => fs.readdirSync(files).filter((name) => name.endsWith('.tmp'));
+    clock.advance(0);
+    expect(temporary()).toHaveLength(1);
     const outcome = body(await cancelled(ctx, clock, (started.job as { jobId: string }).jobId));
     expect(outcome.summary).toMatch(/was cancelled/);
     expect(fs.existsSync(out)).toBe(false);
+    expect(temporary()).toEqual([]);
   });
 });
 
