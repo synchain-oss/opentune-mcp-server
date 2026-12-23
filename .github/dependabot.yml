@@ -1,7 +1,8 @@
 # SPDX-FileCopyrightText: Copyright (c) 2026 Synchain
 # SPDX-License-Identifier: MIT
 #
-# 每个生态每月一个分组 PR（open-pull-requests-limit: 1 + 全部依赖进同一个分组），开到默认分支 dev。
+# 每个生态每月一个分组 PR（open-pull-requests-limit: 1 + 全部依赖进同一个分组），开到默认分支 dev；
+# 例外：根目录 npm 的 @modelcontextprotocol/server 不进分组，另开一个 PR，所以那一条的上限是 2。
 # 依赖升级只在维护者预览与批准后合入。安全更新由仓库的 Dependabot security updates 另行发起。
 # scripts/ 下两个自带 lockfile 的工具包也各有一条 npm 配置，但 open-pull-requests-limit: 0 关掉了每月升级，
 # 只用来给它们的安全更新打上统一标签，所以「每个生态每月一个分组 PR」不变。
@@ -26,10 +27,14 @@ updates:
     directory: /
     schedule:
       interval: monthly
-    open-pull-requests-limit: 1
+    # 分组 PR 一个，@modelcontextprotocol/server 一个；上限为 1 时后者会占住名额，挡住分组 PR。
+    open-pull-requests-limit: 2
     groups:
       npm:
         patterns: ["*"]
+        # 2.5.0 起要先处理 stdout 调试输出与 @opentelemetry/api（issue #169），在那之前它的升级 PR 会是红的。
+        # 这里不用 ignore：带版本范围的 ignore 会连安全更新一起挡掉。
+        exclude-patterns: ["@modelcontextprotocol/server"]
     # typescript 的大版本等 typescript-eslint 支持后再升;@types/node 的大版本跟随支持的最低 Node(engines:>=22)。
     ignore:
       - dependency-name: typescript

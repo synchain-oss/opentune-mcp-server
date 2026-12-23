@@ -108,7 +108,8 @@ which has not been verified against a real build. The package version does not c
   2.11.0 to 2.19.0, `@types/node` 22.20.5 to 22.20.8, `vitest` and `@vitest/coverage-v8` 5.0.3 to 5.1.2, `eslint` 10.12.0
   to 10.17.0, `typescript-eslint` 8.71.1 to 8.76.0, `globals` 17.13.0 to 17.15.0 and `prettier` 3.9.9 to 3.10.3.
   Dependabot no longer proposes major versions of `typescript` (until `typescript-eslint` supports them) and of
-  `@types/node` (it stays at the lowest supported Node).
+  `@types/node` (it stays at the lowest supported Node), and proposes `@modelcontextprotocol/server` in a pull request of
+  its own: from 2.5.0 on it needs changes here first (#169), which would keep the monthly group from passing.
 - The shared review workflows moved to `v1.3.4`, which moved the PR-Agent image from 0.48.0 to 0.51.0; they are at
   `v2.2.0` now (see Security). The Claude Haiku PR-Agent now runs at effort `xhigh` (`reasoning_effort: xhigh` in
   `pr-agent-claude.yml`; the older image rejected that value). The DeepSeek PR-Agent keeps the default effort. In the
