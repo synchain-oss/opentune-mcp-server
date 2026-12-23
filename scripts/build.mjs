@@ -32,7 +32,12 @@ export async function bundleOptions(root = ROOT) {
     format: 'esm',
     target: 'node22',
     banner: { js: SHEBANG },
-    define: { __OPENTUNE_MCP_VERSION__: JSON.stringify(pkg.version) },
+    define: {
+      __OPENTUNE_MCP_VERSION__: JSON.stringify(pkg.version),
+      // console.debug writes to stdout, which carries MCP frames and nothing else. The SDK falls back to
+      // it for diagnostics when it is given no logger, so send every bundled call to stderr instead.
+      'console.debug': 'console.error',
+    },
     legalComments: 'eof',
     metafile: true,
     logLevel: 'warning',
