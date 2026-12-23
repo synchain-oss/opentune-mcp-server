@@ -11,6 +11,8 @@ import path from 'node:path';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { ManualClock } from '../../mock/clock.js';
+import { IMPORT_ANALYSIS_MS } from '../../mock/import.js';
+import { OPEN_STEP_MS } from '../../mock/project.js';
 import { failTemporaryWrites } from '../support/fs-faults.js';
 import { Sessions, clip, need, type TestSession } from '../support/mock-client.js';
 
@@ -147,18 +149,24 @@ describe('a project job that fails on the file system', () => {
 
 describe('project.open', () => {
   it('replaces the project, makes its handles stale and clears the histories, and the revert recipe opens the old one', async () => {
-    const session = await sessions.open();
+    // The mock's clock moves only here, so the short analysis after the open cannot end before the test has seen it run.
+    const clock = new ManualClock();
+    const session = await sessions.open({ clock });
     const { mock, ok, fails } = session;
+    const finishedAfter = (ms: number, started: Record<string, unknown>) => {
+      clock.advance(ms);
+      return finished(session, started);
+    };
     const ids = mock.given({ files: [...FILES], clips: [clip()] });
-    await finished(session, await ok('project.saveAs', { path: ids.a }));
+    await finishedAfter(0, await ok('project.saveAs', { path: ids.a }));
     const original = shape(session);
 
     // A note edit leaves an undo entry, which opening another project takes away.
     await ok('content.setPitchShift', { contentId: ids['clip.contentId'], pitchShift: { semitones: 2, cents: 0 } });
-    await finished(session, await ok('project.save'));
+    await finishedAfter(0, await ok('project.save'));
     expect(field(await ok('edit.getHistory'), 'history', 'undoCount')).toBe(1);
 
-    const opened = await finished(session, await ok('project.open', { path: ids.b }));
+    const opened = await finishedAfter(OPEN_STEP_MS, await ok('project.open', { path: ids.b }));
     expect(opened).toMatchObject({
       path: ids.b,
       previous: { path: ids.a, dirty: false, discarded: false },
@@ -178,17 +186,19 @@ describe('project.open', () => {
     expect((await fails('content.getDetails', { contentId: ids['clip.contentId'] })).data).toMatchObject({
       reason: 'stale_handle',
     });
-    // The pitch analysis of the opened clip starts, and finishes shortly after.
+    // The pitch analysis of the opened clip runs from the open on, and is ready IMPORT_ANALYSIS_MS later, not before.
     const content = (field(await ok('project.get'), 'contents') as { contentId: string; f0State: string }[])[0];
     expect(content?.f0State).toBe('extracting');
-    await new Promise((resolve) => setTimeout(resolve, 100));
-    expect(field(await ok('content.getDetails', { contentId: content?.contentId }), 'analysis', 'f0State')).toBe(
-      'ready',
-    );
+    const f0State = async () =>
+      field(await ok('content.getDetails', { contentId: content?.contentId }), 'analysis', 'f0State');
+    clock.advance(IMPORT_ANALYSIS_MS - 1);
+    expect(await f0State()).toBe('extracting');
+    clock.advance(1);
+    expect(await f0State()).toBe('ready');
 
     // The recipe is a complete request: it opens the file the project had before, with its pitch shift.
     const recipe = field(opened, 'undo', 'revert') as { method: string; params: Record<string, unknown> };
-    await finished(session, await ok(recipe.method, recipe.params));
+    await finishedAfter(OPEN_STEP_MS, await ok(recipe.method, recipe.params));
     expect(shape(session)).toMatchObject({
       placements: original.placements,
       tracks: original.tracks,
