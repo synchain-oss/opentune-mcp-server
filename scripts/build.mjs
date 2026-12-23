@@ -35,7 +35,8 @@ export async function bundleOptions(root = ROOT) {
     define: {
       __OPENTUNE_MCP_VERSION__: JSON.stringify(pkg.version),
       // console.debug writes to stdout, which carries MCP frames and nothing else. The SDK falls back to
-      // it for diagnostics when it is given no logger, so send every bundled call to stderr instead.
+      // it for diagnostics when it is given no logger, so send direct calls to stderr instead. Aliases of
+      // console and computed method names are not rewritten.
       'console.debug': 'console.error',
     },
     legalComments: 'eof',

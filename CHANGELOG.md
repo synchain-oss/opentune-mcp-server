@@ -104,12 +104,16 @@ which has not been verified against a real build. The package version does not c
   `scripts/mcpb-tool` and `scripts/claude-cli`, which have lockfiles of their own. Before, one advisory anywhere in the
   development dependencies of the root failed every pull request into `dev`.
 - Dependency updates. In the published bundle: `@modelcontextprotocol/server` and `@modelcontextprotocol/core` 2.3.1 to
-  2.4.0; the tool list, the instructions and the results do not change. Development only: `@modelcontextprotocol/inspector`
-  2.11.0 to 2.19.0, `@types/node` 22.20.5 to 22.20.8, `vitest` and `@vitest/coverage-v8` 5.0.3 to 5.1.2, `eslint` 10.12.0
+  2.6.0; the tool list, the instructions and the results do not change. The SDK now requires `@opentelemetry/api` (1.9.1,
+  Apache-2.0), so the bundle and `THIRD-PARTY-NOTICES.md` contain it; the SDK option that uses it is off by default and
+  stays off. The SDK's own diagnostics go to the log of this server, on stderr, and the build rewrites direct
+  `console.debug` calls to `console.error`, because stdout carries MCP messages only (#169). Development only:
+  `@modelcontextprotocol/inspector` 2.11.0 to 2.20.0, `@types/node` 22.20.5 to 22.20.8, `vitest` and `@vitest/coverage-v8` 5.0.3 to 5.1.2, `eslint` 10.12.0
   to 10.17.0, `typescript-eslint` 8.71.1 to 8.76.0, `globals` 17.13.0 to 17.15.0 and `prettier` 3.9.9 to 3.10.3.
   Dependabot no longer proposes major versions of `typescript` (until `typescript-eslint` supports them) and of
   `@types/node` (it stays at the lowest supported Node), and proposes `@modelcontextprotocol/server` in a pull request of
-  its own: from 2.5.0 on it needs changes here first (#169), which would keep the monthly group from passing.
+  its own: its code is part of the published bundle, and an update can need changes here, which would keep the monthly
+  group from passing.
 - The shared review workflows moved to `v1.3.4`, which moved the PR-Agent image from 0.48.0 to 0.51.0; they are at
   `v2.2.0` now (see Security). The Claude Haiku PR-Agent now runs at effort `xhigh` (`reasoning_effort: xhigh` in
   `pr-agent-claude.yml`; the older image rejected that value). The DeepSeek PR-Agent keeps the default effort. In the
@@ -179,7 +183,7 @@ which has not been verified against a real build. The package version does not c
   `ExitWorktree`.
 - `npm audit` reports no vulnerabilities again, for the root package and for the pinned MCPB tool in
   `scripts/mcpb-tool`. None of the packages below is in the published file (the bundle holds only the two MCP SDK
-  packages and `zod`), and `THIRD-PARTY-NOTICES.md` does not change.
+  packages, `@opentelemetry/api` and `zod`), and these updates do not change `THIRD-PARTY-NOTICES.md`.
   - Root, development only: `vite` 8.3.4 to 8.4.4 (pinned exactly; GHSA-p4f5-76q4-ffq7, a development server that could
     be reached over the network and run remote code). `minimatch` 11.0.3 to 11.0.10 (GHSA-cf2h-pxjq-68xw,
     GHSA-c859-jr93-m5j4, GHSA-hqmv-qgp3-jx75, GHSA-3924-r96c-gp9w); the `overrides` entry stays, because `eslint` and
