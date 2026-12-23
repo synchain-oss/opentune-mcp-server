@@ -23,7 +23,7 @@ jobs:
       contents: read # 故意不给 contents: write，收窄爆炸半径
       issues: write
       pull-requests: write
-    uses: Synchain-oss/ci-workflows/.github/workflows/pr-agent.yml@746e86640f44c5b0d352b2b27e6f29931e315f45 # v2.2.0
+    uses: Synchain-oss/ci-workflows/.github/workflows/pr-agent.yml@c28af56ef0570f9ef1cc6beecc9d5bdf9a330c87 # v2.3.0
     with:
       provider: anthropic
       reasoning_effort: xhigh

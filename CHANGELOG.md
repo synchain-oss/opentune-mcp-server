@@ -171,6 +171,9 @@ which has not been verified against a real build. The package version does not c
 - The Claude review runs on Opus 5.6: `claude-review.yml` passes `model: claude-opus-5-6` to the shared workflow instead of
   relying on its default, and `review-dispatch.yml` uses the same model. The workflow is now named
   `Claude PR Review (Opus 5.6)`; the check names are unchanged.
+- The shared review workflows are now pinned to `v2.3.0`. A review check that delivered no review turns red and says why;
+  before, a model that timed out or returned an empty answer left a green check and no comment. If there are no files to
+  review, the check stays green and the pull request gets a "Not reviewed" comment.
 
 ### Security
 
