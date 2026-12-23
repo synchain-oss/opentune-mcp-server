@@ -67,7 +67,7 @@
   },
   "devDependencies": {
     "@eslint/js": "10.0.1",
-    "@modelcontextprotocol/inspector": "2.19.0",
+    "@modelcontextprotocol/inspector": "2.20.0",
     "@modelcontextprotocol/server": "2.4.0",
     "@types/node": "22.20.8",
     "@vitest/coverage-v8": "5.1.2",
