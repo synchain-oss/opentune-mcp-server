@@ -32,7 +32,7 @@ updates:
     groups:
       npm:
         patterns: ["*"]
-        # 2.5.0 起要先处理 stdout 调试输出与 @opentelemetry/api（issue #169），在那之前它的升级 PR 会是红的。
+        # SDK 的代码会打进发布的 bundle，升级时可能要跟着改本仓代码（例子见 issue #169），所以单独开 PR，不挡住分组 PR。
         # 这里不用 ignore：带版本范围的 ignore 会连安全更新一起挡掉。
         exclude-patterns: ["@modelcontextprotocol/server"]
     # typescript 的大版本等 typescript-eslint 支持后再升;@types/node 的大版本跟随支持的最低 Node(engines:>=22)。
