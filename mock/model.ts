@@ -717,9 +717,7 @@ export class World {
     const loadable = this.#vocoderLoadable;
     const loads =
       this.#vocoderFault !== 'loadFails' ||
-      (loadable !== null &&
-        this.prefs.vocoderWeight === loadable.weight &&
-        this.prefs.renderingPriority === loadable.priority);
+      (this.prefs.vocoderWeight === loadable?.weight && this.prefs.renderingPriority === loadable.priority);
     const renders = this.#vocoderRenders;
     this.#vocoderStuck = false;
     this.#vocoderRenders = false;

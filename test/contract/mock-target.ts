@@ -9,7 +9,7 @@ import { mkdtemp, readFile, rm } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 
-import { startMock, UnsupportedPrecondition, type Given, type MockOptions } from '../../mock/server.js';
+import { startMock, UnsupportedPrecondition, type MockOptions } from '../../mock/server.js';
 import { PreconditionUnavailable, type ContractTarget } from './target.js';
 
 export function mockTarget(options: Omit<MockOptions, 'discoveryDir'> = {}): ContractTarget {
@@ -26,7 +26,7 @@ export function mockTarget(options: Omit<MockOptions, 'discoveryDir'> = {}): Con
         capabilities: mock.capabilities,
         establish(given) {
           try {
-            return Promise.resolve(mock.given(given as Given));
+            return Promise.resolve(mock.given(given));
           } catch (error) {
             if (error instanceof UnsupportedPrecondition) throw new PreconditionUnavailable(error.message);
             throw error;

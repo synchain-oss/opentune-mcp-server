@@ -1015,7 +1015,7 @@ export function toolTextProblems(body: Json, expect: ToolExpect | undefined): st
     }
   }
   if (expect?.notUndoable === true) {
-    if (undo !== null && undo.undoable === true) problems.push('the result is undoable, but this call must not be');
+    if (undo?.undoable === true) problems.push('the result is undoable, but this call must not be');
     if (!/not undoable|cannot be undone|no undo entry/i.test(first)) {
       problems.push(`the first sentence does not say that it cannot be undone: ${first}`);
     }

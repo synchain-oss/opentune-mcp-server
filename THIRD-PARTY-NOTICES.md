@@ -7,15 +7,15 @@ dependencies; `npm run gates` fails while it is out of date.
 
 | Package | Version | License |
 | --- | --- | --- |
-| @modelcontextprotocol/core | 2.3.1 | Apache-2.0 |
-| @modelcontextprotocol/server | 2.3.1 | Apache-2.0 |
+| @modelcontextprotocol/core | 2.4.0 | Apache-2.0 |
+| @modelcontextprotocol/server | 2.4.0 | Apache-2.0 |
 | zod | 4.6.7 | MIT |
 
-## @modelcontextprotocol/core 2.3.1
+## @modelcontextprotocol/core 2.4.0
 
 License: Apache-2.0
 
-Source: https://www.npmjs.com/package/@modelcontextprotocol/core/v/2.3.1
+Source: https://www.npmjs.com/package/@modelcontextprotocol/core/v/2.4.0
 
 ### LICENSE
 
@@ -238,11 +238,11 @@ CC-BY-4.0. See https://creativecommons.org/licenses/by/4.0/legalcode for
 the full license text.
 ```
 
-## @modelcontextprotocol/server 2.3.1
+## @modelcontextprotocol/server 2.4.0
 
 License: Apache-2.0
 
-Source: https://www.npmjs.com/package/@modelcontextprotocol/server/v/2.3.1
+Source: https://www.npmjs.com/package/@modelcontextprotocol/server/v/2.4.0
 
 ### LICENSE
 

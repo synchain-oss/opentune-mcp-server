@@ -635,7 +635,7 @@ function buildBody(
           key: vocals.clipKey,
           same_scale_set_as_estimate: clipSame,
         };
-  if (vocals !== null && vocals.clipKey === null) {
+  if (vocals?.clipKey === null) {
     reasons['clip.key'] = vocals.clipKeyInvalid ? 'invalid' : 'not_analyzed';
   }
   if (clipInfo?.same_scale_set_as_estimate === null) {

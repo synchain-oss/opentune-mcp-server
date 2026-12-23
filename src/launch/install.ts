@@ -116,7 +116,7 @@ async function fromMacBundle(deps: InstallDeps): Promise<OfficialInstall | null>
   if (!(await deps.isFile(MAC_PLIST))) return null;
   const bytes = await deps.readFile(MAC_PLIST, MAX_PLIST_BYTES);
   let version: string | null = null;
-  if (bytes !== null && bytes.subarray(0, 6).toString('latin1') === 'bplist') {
+  if (bytes?.subarray(0, 6).toString('latin1') === 'bplist') {
     // A binary property list: plutil only reads it and prints the one value.
     const printed = await deps.run(PLUTIL, ['-extract', 'CFBundleShortVersionString', 'raw', '-o', '-', MAC_PLIST]);
     const text = printed.ok ? printed.output.trim() : '';
