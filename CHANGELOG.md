@@ -115,7 +115,7 @@ which has not been verified against a real build. The package version does not c
   its own: its code is part of the published bundle, and an update can need changes here, which would keep the monthly
   group from passing.
 - The shared review workflows moved to `v1.3.4`, which moved the PR-Agent image from 0.48.0 to 0.51.0; they are at
-  `v2.2.0` now (see Security). The Claude Haiku PR-Agent now runs at effort `xhigh` (`reasoning_effort: xhigh` in
+  `v2.3.0` now (see below). The Claude Haiku PR-Agent now runs at effort `xhigh` (`reasoning_effort: xhigh` in
   `pr-agent-claude.yml`; the older image rejected that value). The DeepSeek PR-Agent keeps the default effort. In the
   new image the single `/review` run replaces the separate review and suggestion comments. `claude-review.yml` has no
   change in `v1.3.4` and moves with the others because the workflow test requires one commit everywhere.
@@ -171,14 +171,17 @@ which has not been verified against a real build. The package version does not c
 - The Claude review runs on Opus 5.6: `claude-review.yml` passes `model: claude-opus-5-6` to the shared workflow instead of
   relying on its default, and `review-dispatch.yml` uses the same model. The workflow is now named
   `Claude PR Review (Opus 5.6)`; the check names are unchanged.
+- The shared review workflows are now pinned to `v2.3.0`. A review check that delivered no review turns red and says why;
+  before, a model that timed out or returned an empty answer left a green check and no comment. If there are no files to
+  review, the check stays green and the pull request gets a "Not reviewed" comment.
 
 ### Security
 
 - `review-dispatch.yml` moves from `claude-code-action` `v1.0.253` to `v1.0.298` (security fixes, GHSA-3p87-cmgv-85j2).
   The new version skips pull requests from forks unless `allow_fork_prs` is set, so the workflow sets it: a maintainer's
   `/review` keeps working on them. The model and the prompt are unchanged.
-- The shared review workflows are pinned to `v2.2.0` (from `v1.3.4`), which moves their `claude-code-action` to `v1.0.298`
-  as well. Each review gets an extra `route` check, skipped by default; the names of the existing checks do not change.
+- The shared review workflows moved to `v2.2.0` (from `v1.3.4`; now `v2.3.0`, see Changed), which moved their
+  `claude-code-action` to `v1.0.298` as well. Each review gets an extra `route` check, skipped by default; the names of the existing checks do not change.
   `review-dispatch.yml` copies the three tools the shared workflow now denies: `DesignSync`, `EnterWorktree` and
   `ExitWorktree`.
 - `npm audit` reports no vulnerabilities again, for the root package and for the pinned MCPB tool in
