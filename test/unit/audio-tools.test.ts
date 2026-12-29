@@ -92,6 +92,28 @@ async function ticking<T>(clock: ManualClock | undefined, work: Promise<T>): Pro
   }
 }
 
+/**
+ * Cancels a job on a clock that stands still until the mock has answered the cancellation: with the clock running,
+ * the job could end while the request is still on its way. Then a second passes, in which a job that was not really
+ * cancelled would finish its work.
+ */
+async function cancelled(ctx: ToolContext, clock: ManualClock, jobId: string): Promise<Outcome> {
+  const scan = await ctx.instances.scan();
+  if (!('instances' in scan) || scan.instances[0] === undefined) throw new Error('no instance');
+  const session = await ctx.instances.session(scan.instances[0]);
+  const original = session.call.bind(session);
+  session.call = async (method: string, params: Record<string, unknown>, timeoutMs: number) => {
+    const result = await original(method, params, timeoutMs);
+    if (method === 'job.cancel') clock.advance(1000);
+    return result;
+  };
+  try {
+    return await cancelJob(ctx, { job_id: jobId });
+  } finally {
+    session.call = original;
+  }
+}
+
 /** The context with its time taken from the manual clock, so that the tool and the mock agree on time. */
 function withClock(ctx: ToolContext, clock: ManualClock): ToolContext {
   return { ...ctx, now: () => clock.now() };
@@ -185,8 +207,7 @@ describe('opentune_open_audio', () => {
     expect(started.summary).toMatch(/Follow it with opentune_get_job/);
     const jobId = (started.job as { jobId: string }).jobId;
 
-    const cancelled = await ticking(clock, cancelJob(ctx, { job_id: jobId }));
-    expect(body(cancelled).summary).toMatch(/was cancelled/);
+    expect(body(await cancelled(ctx, clock, jobId)).summary).toMatch(/was cancelled/);
 
     const second = body(await open(ctx, { items: [audio('c.wav')], wait_seconds: 0 }));
     const waiting = getJob(ctx, { job_id: (second.job as { jobId: string }).jobId, wait_seconds: 5 });
@@ -302,8 +323,8 @@ describe('opentune_open_audio', () => {
 });
 
 describe('opentune_export_audio', () => {
-  const setup = async (extra: Parameters<OtcpMock['given']>[0] = {}) => {
-    const t = await withMock();
+  const setup = async (extra: Parameters<OtcpMock['given']>[0] = {}, options: Parameters<typeof withMock>[0] = {}) => {
+    const t = await withMock(options);
     const ids = t.mock.given({ clips: [clip()], ...extra });
     return { ...t, ids, placementId: need(ids, 'clip.placementId'), source: need(ids, 'clip.sourcePath') };
   };
@@ -364,14 +385,16 @@ describe('opentune_export_audio', () => {
   });
 
   it('tells the agent to wait while another export holds the lock', async () => {
-    const { ctx, placementId } = await setup();
+    // The mock's clock stands still, so the first export cannot end before the second one is refused.
+    const { ctx, placementId, clock } = await setup({}, { manual: true });
     const first = body(await exportIt(ctx, { kind: 'clip', target: { clip: placementId }, wait_seconds: 0 }));
     expect(first.summary).toMatch(/started job j:[0-9a-f]{8}:\d+ \(export\)/);
     const error = failure(await exportIt(ctx, { kind: 'master', wait_seconds: 0 }));
     expect(error).toMatchObject({ kind: 'BUSY', reason: 'export_in_progress', retryable: true });
     expect(error.nextStep.message).toMatch(/Another export is running/);
     // The first export can be followed to its end.
-    const followed = body(await getJob(ctx, { job_id: (first.job as { jobId: string }).jobId, wait_seconds: 10 }));
+    const jobId = (first.job as { jobId: string }).jobId;
+    const followed = body(await ticking(clock, getJob(ctx, { job_id: jobId, wait_seconds: 10 })));
     expect(followed.summary).toMatch(/succeeded/);
   });
 
@@ -523,9 +546,14 @@ describe('opentune_export_audio', () => {
     const started = body(
       await exportIt(ctx, { kind: 'clip', target: { clip: placementId }, path: out, wait_seconds: 0 }),
     );
-    const cancelled = body(await ticking(clock, cancelJob(ctx, { job_id: (started.job as { jobId: string }).jobId })));
-    expect(cancelled.summary).toMatch(/cancelled|requested/);
+    // The export starts its temporary file; the rename to the target is EXPORT_WRITE_MS away.
+    const temporary = () => fs.readdirSync(files).filter((name) => name.endsWith('.tmp'));
+    clock.advance(0);
+    expect(temporary()).toHaveLength(1);
+    const outcome = body(await cancelled(ctx, clock, (started.job as { jobId: string }).jobId));
+    expect(outcome.summary).toMatch(/was cancelled/);
     expect(fs.existsSync(out)).toBe(false);
+    expect(temporary()).toEqual([]);
   });
 });
 

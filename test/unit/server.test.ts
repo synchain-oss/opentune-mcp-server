@@ -4,10 +4,10 @@
 import { PassThrough } from 'node:stream';
 
 import { StdioServerTransport } from '@modelcontextprotocol/server/stdio';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { createLogger } from '../../src/log.js';
-import { createServer, startStdioServer } from '../../src/server.js';
+import { createContext, createServer, startStdioServer } from '../../src/server.js';
 import { TOOLS } from '../../src/tools/index.js';
 import { SERVER_NAME, VERSION } from '../../src/version.js';
 import { LineClient, isJsonRpcMessage } from '../support/jsonrpc-lines.js';
@@ -35,6 +35,25 @@ describe('createServer', () => {
     const b = createServer();
     expect(a).not.toBe(b);
     expect(a.isConnected()).toBe(false);
+  });
+
+  it('sends the diagnostics of the SDK to its own logger, not to the console', () => {
+    const consoleSpies = (['debug', 'log', 'info', 'warn', 'error'] as const).map((method) =>
+      vi.spyOn(console, method).mockImplementation(() => undefined),
+    );
+    closers.push(() => {
+      for (const spy of consoleSpies) spy.mockRestore();
+      return Promise.resolve();
+    });
+    const lines: string[] = [];
+    const server = createServer(createContext(createLogger({ sink: (line) => lines.push(line), level: 'debug' })));
+    expect(lines).toEqual([]);
+    // The SDK warns about a tool name with a space in it.
+    server.registerTool('not a valid name', {}, () => ({ content: [] }));
+    expect(lines.length).toBeGreaterThan(0);
+    for (const line of lines) expect(line).toMatch(new RegExp(`^${SERVER_NAME} (?:warn|debug): [^\\n]+\\n$`));
+    expect(lines.join('')).toContain('not a valid name');
+    for (const spy of consoleSpies) expect(spy).not.toHaveBeenCalled();
   });
 });
 
