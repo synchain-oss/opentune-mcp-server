@@ -4,14 +4,48 @@
 [![Status](https://img.shields.io/badge/status-pre--release-orange?style=flat-square)](#status)
 
 <!-- Badge row follows the org template (synchain-oss/.github, branding/badges.md): same order, flat-square.
-     Build, Release, npm and node badges are added only once the workflow, a release and the npm package exist.
      Do not advertise anything that is not published. -->
 
 # OpenTune MCP Server (by Synchain)
 
-> An MCP server that lets AI agents operate OpenTune, the open-source AI vocal pitch-correction app, and reports the result of every action in a clear, structured form.
+> Tell your AI agent in plain words what to fix in a vocal, and it makes the edit in OpenTune and reports what it changed.
 
-OpenTune MCP Server is an open-source project led by [Synchain](https://www.synchain.ca), released under the [MIT License](LICENSE). It is a separate program that talks to OpenTune; it is not part of OpenTune itself.
+<p align="center"><img src="docs/images/readme/overview-en.webp" alt="A request in plain words to fix only the notes that are more than 30 cents off, the three tool calls it leads to, a redrawn OpenTune window with 5 of 10 notes corrected, and a result receipt with the cents before and after." width="820"></p>
+<p align="center"><sub>Illustration: one plain-language request, the tool calls it leads to, and the receipt that lists each changed note in cents. The window is redrawn and the values are examples.</sub></p>
+
+Tuning a vocal by hand means finding and correcting notes one by one. With OpenTune MCP Server you say what you want, for example "Pull the out-of-tune notes of the second phrase into tune" or "Raise the whole vocal by 2 semitones, then export it". Your AI agent, for example in Claude Code, Claude Desktop or Cursor, does the steps in [OpenTune](https://github.com/YuFeng926/OpenTune), the open-source AI vocal pitch-correction app, and tells you what each step changed.
+
+[Website](https://www.synchain.ca/) · [Releases](https://github.com/synchain-oss/opentune-mcp-server/releases) · [Install](#install) · [What you can ask for](docs/features.md)
+
+**State:** early release. What you can install today is version 0.2.0, from [Releases](https://github.com/synchain-oss/opentune-mcp-server/releases) or [npm](https://www.npmjs.com/package/@synchain/opentune-mcp). The `dev` branch holds changes made after 0.2.0 that are not released yet.
+
+**What you need:** two OpenTune programs on your computer. One is an installed official OpenTune, which supplies the models. The other is an [unofficial test build](https://github.com/synchain-oss/OpenTune/releases) of OpenTune, which the server controls (Windows x64, or macOS on Apple silicon). The official OpenTune alone does not work. The full list is under [Prerequisites](#prerequisites).
+
+OpenTune MCP Server is an open-source project led by [Synchain](https://www.synchain.ca/), released under the [MIT License](LICENSE). It is a separate program that talks to OpenTune; it is not part of OpenTune itself. OpenTune is a project of DAYA STUDIO.
+
+## Why OpenTune MCP Server
+
+- **Ask in plain words.** "Move the second vocal 0.5 seconds later and fade it in." The agent finds the clip and makes the edit.
+- **Fix only what is off.** "Pull back only the notes that are more than 30 cents off and leave the rest alone."
+- **Numbers for every change.** The pitch of each note is measured in cents before and after, so you see which notes moved and by how much.
+- **Preview first.** Note edits, auto-tune and most arrangement edits can run as a preview that predicts the change without applying it. Timing edits and copying a clip have no preview.
+- **You decide the risky steps.** The server instructs the agent to ask for your agreement before a step that destroys something or cannot be undone, and you can also set your AI client to ask before it runs those tools. Every result says whether the change can be undone and, where there is a way, how to go back.
+- **The server stays on your computer.** It talks to OpenTune on the same machine and opens no network port of its own. Your AI client may still send the conversation and the tool results to its provider.
+
+The server does not judge how a vocal sounds, and the agent cannot hear. You judge the result by listening.
+
+## How you use it
+
+1. **Ask.** Say what you want in your AI client, in plain words.
+2. **Check the preview.** The agent reads the project and measures the pitch. It can show what a change would do before it applies it. The server tells it to ask you before a step that cannot be undone, unless you asked for exactly that step.
+3. **Read the result.** The change is made in OpenTune. The result lists what changed, in numbers, and whether it can be undone.
+
+<p align="center"><img src="docs/images/readme/request-to-receipt-en.gif" alt="Animated illustration: a request is typed, the pitch is analysed, a preview is shown, the user says yes, five notes move and a result receipt appears." width="820"></p>
+<p align="center"><sub>Illustration, not a recording: analyse, preview, ask, apply, then report what changed.</sub></p>
+
+## Status
+
+This README covers two versions. **0.2.0** is released, as an early release. **The `dev` branch** has the changes made after it; they are not released yet. The box below is about the `dev` branch. The builds that 0.2.0 was checked with are in the [compatibility table](docs/COMPATIBILITY.md#which-opentune-build-goes-with-which-server).
 
 <!-- BEGIN GENERATED compatibility:box (from compatibility.json; run npm run compat:update) -->
 
@@ -25,15 +59,13 @@ OpenTune MCP Server is an open-source project led by [Synchain](https://www.sync
 
 <!-- END GENERATED compatibility:box -->
 
-## Status
-
-> **Early release (0.2.0).** The npm package [`@synchain/opentune-mcp`](https://www.npmjs.com/package/@synchain/opentune-mcp), the Claude Code plugin and the MCPB package are published; see [GitHub Releases](https://github.com/synchain-oss/opentune-mcp-server/releases). The control API was merged into upstream OpenTune on 2026-11-16 ([YuFeng926/OpenTune#52](https://github.com/YuFeng926/OpenTune/pull/52)), but it is off by default (CMake option `OPENTUNE_ENABLE_CONTROL_API`) and no official OpenTune release includes it yet (the latest is 1.8.2). Until one does, the server still needs an unofficial build of OpenTune, and the existing [test builds](https://github.com/synchain-oss/OpenTune/releases) of the fork are the ones that are known to work. The fork is no longer maintained and publishes no new test builds; the existing ones stay available. Specification `1.1.0` of the protocol (`spec/otcp/v1/`, not released yet) also describes the behaviour of the merged upstream code, which has not been verified against a real build yet. Tool names are now fixed; a renamed tool keeps its old name, marked deprecated, for one minor version.
+> **Early release (0.2.0).** The npm package [`@synchain/opentune-mcp`](https://www.npmjs.com/package/@synchain/opentune-mcp), the Claude Code plugin and the MCPB package are published; see [GitHub Releases](https://github.com/synchain-oss/opentune-mcp-server/releases). The control API was merged into upstream OpenTune on 2026-11-16 ([YuFeng926/OpenTune#52](https://github.com/YuFeng926/OpenTune/pull/52)). The source of the official releases 1.8.3 and 1.8.4 (the latest, 2026-12-15) contains it, switched off by default (CMake option `OPENTUNE_ENABLE_CONTROL_API`), so the official releases still come without a control API. The server still needs an unofficial build of OpenTune, and the existing [test builds](https://github.com/synchain-oss/OpenTune/releases) of the fork are the ones that are known to work. The fork is no longer maintained and publishes no new test builds; the existing ones stay available. Specification `1.1.0` of the protocol (`spec/otcp/v1/`, not released yet) also describes the behaviour of the upstream code as it was merged, which has not been verified against a real build yet; upstream has since moved to protocol 2, which this server does not accept (see the table below). Tool names are now fixed; a renamed tool keeps its old name, marked deprecated, for one minor version.
 
 | Setup | Status |
 | --- | --- |
 | Windows x64, with the unofficial test build of OpenTune from [synchain-oss/OpenTune](https://github.com/synchain-oss/OpenTune) (it has the control API; the builds that exist stay available, no new ones are published) | Supported. |
-| A build of upstream OpenTune made with the CMake option `OPENTUNE_ENABLE_CONTROL_API` switched on | Expected to work, described by specification `1.1.0`; not yet verified against a real build. |
-| Official OpenTune release (the merged control API is in none yet, so it has none) | Does not work: `opentune_get_status` reports `NO_API_BUILD`. If the configuration points at the test build but an official OpenTune is the one running, it reports `RUNNING_WITHOUT_API`. |
+| A build of upstream OpenTune that you make yourself with the CMake option `OPENTUNE_ENABLE_CONTROL_API` switched on | It depends on the source. Source from before 2026-12-12, which includes the tag of 1.8.3, speaks protocol 1: expected to work, described by specification `1.1.0`, not yet verified against a real build. Since 2026-12-12 upstream speaks protocol 2 (1.8.4 and the current `standalone` branch); this server accepts only protocol 1: it does not start such a build ([`NO_API_BUILD`](docs/TROUBLESHOOTING.md#status-no_api_build)), and reports [`PROTOCOL_MISMATCH`](docs/TROUBLESHOOTING.md#status-protocol_mismatch) when one is already running. Both statements come from reading the code; neither kind of build was run. |
+| Official OpenTune release (1.8.3 and 1.8.4 contain the source of the control API, switched off by default, so the release has none) | Does not work: `opentune_get_status` reports `NO_API_BUILD`. If the configuration points at the test build but an official OpenTune is the one running, it reports `RUNNING_WITHOUT_API`. |
 | macOS on Apple silicon (macOS 13.3 or later), with the macOS test build of OpenTune from `synchain-test/v1.8.0-ctl.3` on | Pre-release support. The test build is not notarized, so the first start needs a manual approval; see [Troubleshooting](docs/TROUBLESHOOTING.md#macos-first-start-blocked-by-gatekeeper). Intel Macs are not supported. |
 | Linux | Not supported: OpenTune itself has no Linux build. |
 | WSL | The server must run with Windows Node.js; see [WSL](#wsl). |
@@ -150,7 +182,7 @@ OpenTune analyses a recorded vocal, shows it as notes and a pitch curve, and re-
 - **Projects and settings:** save a project, save it under a new name, open another one; read and change OpenTune's global settings (tuning frequency, hybrid mode, editing scheme, audio device). OpenTune has no autosave, so the agent writes a copy after each step and saves the project file when you agree. When you are done, the agent can close OpenTune; unlike the window's close button it refuses to close over unsaved changes unless you agree to lose them.
 - **Undo and redo:** API changes go onto OpenTune's own undo history where OpenTune supports undo. When an action cannot be undone (some cannot, in OpenTune itself), the result says so and, where possible, includes a way to revert it.
 
-Every change returns a structured result: what changed (before and after, with units), side effects, warnings, whether it can be undone, and how to revert it when it cannot. The goal is not to judge whether a vocal "sounds right"; it is to make OpenTune's existing operations available to an agent and to report their effects clearly.
+Every change returns a structured result: what changed (before and after, with units), side effects, warnings, whether it can be undone, and how to revert it when it cannot.
 
 ## Tools
 
@@ -258,9 +290,9 @@ OpenTune Standalone with the control API  (synchain-oss/OpenTune, AGPL-3.0)
 ## Relationship to OpenTune
 
 - [OpenTune](https://github.com/YuFeng926/OpenTune) is an open-source AI pitch-correction app. OpenTune is a project of DAYA STUDIO and is licensed under AGPL-3.0. Its only official release channel is [YuFeng926/OpenTune](https://github.com/YuFeng926/OpenTune).
-- The OpenTune author agreed to this approach, and the control API was merged into upstream OpenTune on 2026-11-16 ([YuFeng926/OpenTune#52](https://github.com/YuFeng926/OpenTune/pull/52)). It is added code that leaves OpenTune's behaviour unchanged while the API is off: it is off by default (CMake option `OPENTUNE_ENABLE_CONTROL_API`), and no official release includes it yet (the latest is 1.8.2). Until one does, it is not an official OpenTune feature that you can get from a release. We developed it first in our fork, [synchain-oss/OpenTune](https://github.com/synchain-oss/OpenTune); the fork is no longer maintained and publishes no new test builds, and the existing test builds stay. Specification `1.1.0` also describes the behaviour of the merged upstream code, which has not been verified against a real build yet.
+- The OpenTune author agreed to this approach, and the control API was merged into upstream OpenTune on 2026-11-16 ([YuFeng926/OpenTune#52](https://github.com/YuFeng926/OpenTune/pull/52)). It is added code that leaves OpenTune's behaviour unchanged while the API is off, and it is off by default (CMake option `OPENTUNE_ENABLE_CONTROL_API`). The source of the official releases 1.8.3 and 1.8.4 (the latest) contains it, switched off, so it is not an official OpenTune feature that you can get from a release. We developed it first in our fork, [synchain-oss/OpenTune](https://github.com/synchain-oss/OpenTune); the fork is no longer maintained and publishes no new test builds, and the existing test builds stay. Specification `1.1.0` also describes the behaviour of the upstream code as it was merged, which has not been verified against a real build yet; upstream has since moved to protocol 2 (see [Status](#status)).
 - This repository contains no OpenTune source code and no model weights.
-- Until the control API is part of an official OpenTune release, a build that has it is an unofficial build: one of the existing test builds, or one made from upstream with the option switched on. It contains no model weights and uses the models from your official OpenTune installation.
+- Until an official OpenTune release has the control API switched on, a build that offers it is an unofficial build: one of the existing test builds, or one made from upstream with the option switched on. It contains no model weights and uses the models from your official OpenTune installation.
 - OpenTune MCP Server is a Synchain project, not an official OpenTune or DAYA STUDIO product.
 
 ## Documentation
@@ -287,10 +319,11 @@ Report vulnerabilities privately as described in [SECURITY.md](SECURITY.md), nev
 
 OpenTune is licensed under AGPL-3.0 and is not part of this repository. The models that OpenTune uses have their own licences, some of them non-commercial; none of them are distributed here.
 
-## Related projects
+## More from Synchain
 
-- [synchain-oss/OpenTune](https://github.com/synchain-oss/OpenTune): our fork of OpenTune, where the control API is developed
+- [synchain.ca](https://www.synchain.ca/): the Synchain website
+- [synchain-oss/opentune-beats](https://github.com/synchain-oss/opentune-beats): OpenTune Beats, the beat and tempo analyzer that the `beat-grid` skill runs
+- [synchain-oss/OpenTune](https://github.com/synchain-oss/OpenTune): our fork of OpenTune, where the control API was first developed; it is archived and keeps the test builds
 - [synchain-oss/synchain-cli](https://github.com/synchain-oss/synchain-cli): `@synchain/cli`, the Synchain command-line client
 - [synchain-oss/synchain-bridge](https://github.com/synchain-oss/synchain-bridge): audio plugin (VST3/AU) that streams DAW audio to remote collaborators
 - [synchain-oss/scvb](https://github.com/synchain-oss/scvb): Synchain Vocal Balancer, automatic pan and level balancing for vocal arrangements (VST3)
-- [synchain.ca](https://www.synchain.ca): Synchain website
