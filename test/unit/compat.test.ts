@@ -445,6 +445,7 @@ describe('recognising a running build', () => {
       listed: { verified: false },
     });
     expect(pairingFor(CTL3, unreleased, 'macos-arm64').nextStep).toBeUndefined();
+    expect(pairingFor(CTL3, unreleased, null).status).toBe('listed_not_verified'); // Linux: nobody checked it there
     expect(pairingFor(CTL3, released, 'macos-arm64').status).toBe('tested'); // 0.2.0 names no platforms
     expect([platformName('win32'), platformName('darwin'), platformName('linux')]).toEqual([
       'windows-x64',

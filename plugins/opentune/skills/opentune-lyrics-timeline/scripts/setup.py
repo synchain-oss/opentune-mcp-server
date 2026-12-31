@@ -314,7 +314,12 @@ def print_plan(plan: dict[str, Any]) -> None:
     if plan.get("problems"):
         print("Nothing can be installed with these settings (see NOT SUPPORTED HERE above).")
     else:
-        print("Already installed; nothing to do." if plan.get("installed") else "Run again with --yes to do it.")
+        if not plan.get("installed"):
+            print("Run again with --yes to do it.")
+        elif plan["installed_size"] == plan["asr_size"]:
+            print("Already installed; nothing to do.")
+        else:  # small models follow the last line
+            print("Run again with --yes only when the user agreed to that change.")
 
 
 # --- downloading -------------------------------------------------------------------------------

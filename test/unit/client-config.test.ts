@@ -194,6 +194,20 @@ describe('formatClientConfig', () => {
     expect(formatClientConfig('agy', WIN)).not.toContain('~');
   });
 
+  it('quotes a path for a POSIX shell so that nothing in it is expanded', () => {
+    const at = (value: string): ClientConfigDeps => ({
+      ...LINUX_UNSET,
+      platform: 'darwin',
+      env: { OPENTUNE_MCP_OPENTUNE_PATH: value },
+    });
+    for (const client of ['agy', 'claude-code'] as const) {
+      expect(formatClientConfig(client, at("/Apps/$HOME `x`/it's/OpenTune"))).toContain(
+        String.raw`OPENTUNE_MCP_OPENTUNE_PATH='/Apps/$HOME ` + '`x`' + String.raw`/it'\''s/OpenTune'`,
+      );
+      expect(formatClientConfig(client, at('/My Apps/OpenTune'))).toContain('_PATH="/My Apps/OpenTune"');
+    }
+  });
+
   it('puts a placeholder where the OpenTune path is not set, and says so', () => {
     for (const client of CLIENTS.filter((c) => c !== 'claude-desktop')) {
       const text = formatClientConfig(client, LINUX_UNSET);

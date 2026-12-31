@@ -188,6 +188,13 @@ describe('--home and the environment', () => {
     );
     expect(refused.code).not.toBe(EXIT.OK);
     expect((refused.json?.error as Json).code).toBe('NO_HOME');
+    // Nor is a folder named ~ made in the working folder when nobody knows what ~ stands for.
+    const tilde = await run(
+      ['install', '--model', 'final', '--yes', '--home', '~/beats'],
+      {},
+      { platform: 'win32', arch: 'x64', userHome: '' },
+    );
+    expect((tilde.json?.error as Json).code).toBe('NO_HOME');
   });
 });
 

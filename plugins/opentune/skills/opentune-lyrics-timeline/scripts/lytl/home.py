@@ -40,7 +40,12 @@ def _unreplaced(value: str) -> bool:
 
 def _folder(value: str) -> str:
     """The absolute path of a given folder. A quoted ``~/`` reaches the script as it is, so it is expanded here."""
-    return os.path.abspath(os.path.expanduser(value) if re.match(r"~(?:[/\\]|$)", value) else value)
+    if re.match(r"~(?:[/\\]|$)", value) is None:
+        return os.path.abspath(value)
+    folder = os.path.expanduser(value)
+    if folder.startswith("~"):
+        raise HomeError(f"The home folder of the user is not known, so {value} cannot be used. Give an absolute path.")
+    return os.path.abspath(folder)
 
 
 def _plugin_data_folders(user_home: str) -> list[str]:

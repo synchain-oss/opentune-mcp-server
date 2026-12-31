@@ -305,7 +305,14 @@ export function unusableHomeOption(value) {
 /** The absolute path of a given folder. A quoted `~/` reaches the script as it is, so it is expanded here. */
 function givenFolder(value, userHome) {
   const text = value.trim();
-  return path.resolve(userHome !== '' && /^~(?:[/\\]|$)/.test(text) ? path.join(userHome, text.slice(1)) : text);
+  if (!/^~(?:[/\\]|$)/.test(text)) return path.resolve(text);
+  if (userHome === '')
+    throw new BeatGridError(
+      'NO_HOME',
+      `The home folder of the user is not known, so ${text} cannot be used. Give the folder as an absolute path.`,
+      EXIT.NOT_INSTALLED,
+    );
+  return path.resolve(path.join(userHome, text.slice(1)));
 }
 
 /** Whether this data folder holds an installed analyzer (of any version). */
@@ -2364,6 +2371,8 @@ const LEAD_LAG_MIN_PARTS = 6;
 const LEAD_LAG_SPAN_BEATS = 0.6;
 /** Smoothing of the correlation in frames (a standard deviation of 20 ms), for singers who are not a metronome. */
 const LEAD_LAG_SMOOTH_FRAMES = 2;
+/** A part counts when both files have an onset in it of at least this share of their strongest one: a pause has none. */
+const LEAD_LAG_ONSET_SHARE = 0.1;
 /** A peak this close to the highest one fits the audio about as well. */
 const LEAD_LAG_NEAR_PEAK = 0.7;
 
@@ -2382,8 +2391,17 @@ export function leadLagOf(vocal, backing, beatSec) {
   const kernelSum = kernel.reduce((sum, weight) => sum + weight, 0);
   const total = new Float64Array(size);
   const parts = [];
+  const highest = (envelope, from, to) => {
+    let top = 0;
+    for (let t = Math.max(0, from); t < Math.min(envelope.length, to); t++) top = Math.max(top, envelope[t]);
+    return top;
+  };
+  const vocalOnset = LEAD_LAG_ONSET_SHARE * highest(vocal, 0, vocal.length);
+  const backingOnset = LEAD_LAG_ONSET_SHARE * highest(backing, 0, backing.length);
   for (let start = 0; start < vocal.length; start += LEAD_LAG_PART_FRAMES) {
     const end = Math.min(vocal.length, start + LEAD_LAG_PART_FRAMES);
+    if (!(highest(vocal, start, end) > vocalOnset && highest(backing, start - maxLag, end + maxLag) > backingOnset))
+      continue;
     const raw = new Float64Array(size + 2 * pad);
     for (let i = 0; i < raw.length; i++) {
       const k = i - maxLag - pad;
@@ -2397,7 +2415,6 @@ export function leadLagOf(vocal, backing, beatSec) {
       mean += part[i] / size;
     }
     for (let i = 0; i < size; i++) part[i] -= mean;
-    if (part.every((value) => value === 0)) continue;
     for (let i = 0; i < size; i++) total[i] += part[i];
     parts.push(part);
   }

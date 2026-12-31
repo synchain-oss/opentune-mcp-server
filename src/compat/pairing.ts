@@ -174,9 +174,12 @@ export function platformName(platform: string = process.platform): string | null
   return platform === 'darwin' ? 'macos-arm64' : null;
 }
 
-/** Whether the build was checked on this platform; a check without `verifiedOn` covers every platform of the build. */
+/**
+ * Whether the build was checked on this platform. A check without `verifiedOn` covers every platform of the build;
+ * with it, a platform that has no name here (OpenTune does not run on it) counts as not checked.
+ */
 const verifiedHere = (build: ListedBuild, platform: string | null): boolean =>
-  build.verified && (build.verifiedOn === undefined || platform === null || build.verifiedOn.includes(platform));
+  build.verified && (build.verifiedOn === undefined || (platform !== null && build.verifiedOn.includes(platform)));
 
 /** Compares a running build with the builds of `record` (the one of this version of the server by default). */
 export function pairingFor(

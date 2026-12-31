@@ -87,8 +87,14 @@ function desktopConfigPath(platform: NodeJS.Platform): string | null {
   return null;
 }
 
-/** Quotes one argument for a POSIX-style or Windows shell line. */
-const quote = (text: string) => (/^[\w@%+=:,./\\-]+$/.test(text) ? text : `"${text.replaceAll('"', '\\"')}"`);
+/**
+ * Quotes one argument for a shell line. In a POSIX shell, single quotes keep what double quotes would expand. On
+ * Windows no quoting is read alike by cmd and PowerShell, so a path with `$`, a backtick or `%` has to be checked there.
+ */
+function quote(text: string, platform: NodeJS.Platform): string {
+  if (platform !== 'win32' && /[$`\\"!]/.test(text)) return `'${text.replaceAll("'", `'\\''`)}'`;
+  return /^[\w@%+=:,./\\-]+$/.test(text) ? text : `"${text.replaceAll('"', '\\"')}"`;
+}
 
 /** What the clients that install the plugin from the repository have in common. */
 const pluginLines = (client: string, ...commands: string[]): string[] => [
@@ -130,8 +136,8 @@ function codexLines(entry: ServerEntry): string[] {
   ];
 }
 
-function agyLines(entry: ServerEntry): string[] {
-  const envFlags = Object.entries(entry.env).map(([k, v]) => `-e ${k}=${quote(v)}`);
+function agyLines(entry: ServerEntry, platform: NodeJS.Platform): string[] {
+  const envFlags = Object.entries(entry.env).map(([k, v]) => `-e ${k}=${quote(v, platform)}`);
   return [
     ...pluginLines(
       'Antigravity',
@@ -191,7 +197,7 @@ export function formatClientConfig(client: ClientName, deps: ClientConfigDeps): 
     // The name comes first: --env/-e take any number of values, so a name after them would be read as one.
     // On Windows, claude.cmd is named explicitly: in PowerShell, claude resolves to the npm-generated
     // claude.ps1, and PowerShell drops the lone -- before the program sees it.
-    const envFlags = Object.entries(entry.env).map(([k, v]) => `-e ${k}=${quote(v)}`);
+    const envFlags = Object.entries(entry.env).map(([k, v]) => `-e ${k}=${quote(v, deps.platform)}`);
     const program = deps.platform === 'win32' ? 'claude.cmd' : 'claude';
     lines.push(
       'Claude Code: run this once in a terminal.',
@@ -216,7 +222,7 @@ export function formatClientConfig(client: ClientName, deps: ClientConfigDeps): 
   } else if (client === 'codex') {
     lines.push(...codexLines(entry));
   } else if (client === 'agy') {
-    lines.push(...agyLines(entry));
+    lines.push(...agyLines(entry, deps.platform));
   } else if (client === 'dsh') {
     lines.push(...dshLines(entry));
   } else if (client === 'workbuddy') {

@@ -164,6 +164,7 @@ def test_plan_for_another_size_than_the_installed_one_asks_for_consent(tmp_path)
     r = _run(SETUP, "--plan", "--size", "1.7B", "--torch", "cuda", "--home", str(home), env=_env())
     assert "yes, with Qwen3-ASR 0.6B" in r.stdout
     assert "would CHANGE it to 1.7B" in r.stdout and "tell the user the size and ask first" in r.stdout
+    assert r.stdout.rstrip().endswith("Run again with --yes only when the user agreed to that change.")
 
 
 def test_a_quoted_tilde_means_the_user_folder(user, monkeypatch):
@@ -172,6 +173,9 @@ def test_a_quoted_tilde_means_the_user_folder(user, monkeypatch):
     monkeypatch.setenv("OPENTUNE_LYRICS_HOME", "~/data/lyrics")
     assert lhome.data_home() == want
     assert lhome.data_home("~x").endswith("~x")  # a folder with such a name, not another user
+    monkeypatch.setattr(lhome.os.path, "expanduser", lambda value: value)  # an unknown home folder
+    with pytest.raises(lhome.HomeError, match="not known"):  # never a folder named ~ in the working folder
+        lhome.data_home("~/data/lyrics")
 
 
 def test_plan_advises_an_ascii_folder(tmp_path):

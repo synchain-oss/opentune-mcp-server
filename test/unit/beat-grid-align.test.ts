@@ -260,6 +260,28 @@ describe('lead-lag: how early or late a vocal is, from the audio alone', () => {
     expect(far.meaning).toMatch(/either \d+ ms early or \d+ ms late.*ask the user/);
   });
 
+  it('leaves out the parts in which nobody sings', () => {
+    // 60 s, and the singer rests from 15 to 45 s, over a noise floor as in a real recording.
+    const dir = folder();
+    const random = lcg(5);
+    const beats = steadyHits(118, 0.5);
+    const sung = vocalTrack(
+      beats.filter((t) => (t < 14 || t > 45) && random() < 0.7),
+      0.045,
+      RATE,
+      60,
+    );
+    for (let i = 0; i < sung.length; i++) sung[i] = (sung[i] ?? 0) + (random() - 0.5) * 0.002;
+    const vocal = path.join(dir, 'vocal.wav');
+    const backing = path.join(dir, 'backing.wav');
+    fs.writeFileSync(vocal, wavFile([sung], { rate: RATE, bits: 24 }));
+    fs.writeFileSync(backing, wavFile([backingTrack(beats, RATE, 60)], { rate: RATE, bits: 16 }));
+    const result = leadLag({ vocal, backing, bpm: BPM });
+    expect(result.result).toBe('clear');
+    expect(Math.abs((result.leadLagMs ?? 0) - 45)).toBeLessThanOrEqual(10);
+    expect(result.parts).toBe(12); // of 24
+  });
+
   it('gives no number for a free rhythm, a short file and silence', () => {
     for (const seed of [1, 2, 3, 4, 5, 6, 7, 8]) {
       const result = leadLag(song(irregularHits(40, seed), EIGHTHS, 0, seed));
