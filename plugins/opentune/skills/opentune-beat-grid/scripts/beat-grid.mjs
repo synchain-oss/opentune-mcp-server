@@ -2362,8 +2362,9 @@ export function align({ vocal, backing, maxLagSec = ALIGN_MAX_LAG_SEC } = {}) {
 
 // lead-lag: the song is cut into parts of 2.5 s. An offset that is real shows in most of them, a chance
 // match of a free rhythm in a few, so the mean over the parts divided by its standard error tells them
-// apart at any length and density, which the size of the correlation does not. Of simulated free rhythms of
-// 30 to 180 s fewer than 1 in 100 pass 4.5; of vocals on the beat with 20 ms of jitter, 98 in 100 do.
+// apart at any length and density, which the size of the correlation does not. Of simulated free rhythms
+// fewer than 1 in 100 pass 4.5 with 6 or 7 sung parts, and fewer than 1 in 1000 with 12 or more; of vocals
+// of 30 s on the beat with 20 ms of jitter, 98 in 100 do.
 export const LEAD_LAG_MIN_STRENGTH = 4.5;
 const LEAD_LAG_PART_FRAMES = 250;
 const LEAD_LAG_MIN_PARTS = 6;

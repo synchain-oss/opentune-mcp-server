@@ -161,7 +161,7 @@ def test_plan_for_another_size_than_the_installed_one_asks_for_consent(tmp_path)
     # --plan picks 1.7B by itself on a computer with an NVIDIA GPU, also when 0.6B is the size that is installed.
     home = tmp_path / "h"
     _fake_install(home)
-    r = _run(SETUP, "--plan", "--size", "1.7B", "--torch", "cuda", "--home", str(home), env=_env())
+    r = _run(SETUP, "--plan", "--size", "1.7B", "--torch", "cpu", "--home", str(home), env=_env())
     assert "yes, with Qwen3-ASR 0.6B" in r.stdout
     assert "would CHANGE it to 1.7B" in r.stdout and "tell the user the size and ask first" in r.stdout
     assert r.stdout.rstrip().endswith("Run again with --yes only when the user agreed to that change.")

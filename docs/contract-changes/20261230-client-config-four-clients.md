@@ -22,6 +22,8 @@ shows real paths, because it is run as printed; the configuration files show `~`
 
 ## Compatibility
 
-New files only. The output for `claude-code`, `claude-desktop` and `cursor` does not change, and neither do the OTCP
+New files only; no existing golden file changes. One output for an existing client does: on macOS and Linux, a path with `$`,
+a backtick, `\`, `"` or `!` is now in single quotes in the `claude-code` command (and in that of `agy`), so that the shell does
+not expand it. The output for `claude-desktop` and `cursor` does not change, and neither do the OTCP
 specification (`spec/otcp/v1/`), the tool catalog and the instructions of the server. The help text names the seven
 clients, and the message for an unknown client lists them.
