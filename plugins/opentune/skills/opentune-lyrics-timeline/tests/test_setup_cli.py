@@ -50,9 +50,19 @@ def _fake_venv(home) -> str:
     return str(home)
 
 
-def _run(script: str, *args: str, env: dict[str, str]) -> subprocess.CompletedProcess[str]:
+def _fake_install(home, size: str = "0.6B") -> str:
+    """What a finished setup leaves behind: the environment, both model folders and the chosen size."""
+    given = _fake_venv(home)
+    for repo in (lhome.ASR_REPOS[size], lhome.ALIGNER_REPO):
+        os.makedirs(lhome.model_dir(repo, given))
+    with open(os.path.join(lhome.models_dir(given), "selected.json"), "w", encoding="utf-8") as f:
+        json.dump({"asr": size}, f)
+    return given
+
+
+def _run(script: str, *args: str, env: dict[str, str], flags: tuple[str, ...] = ()) -> subprocess.CompletedProcess[str]:
     return subprocess.run(
-        [sys.executable, "-I", script, *args], capture_output=True, text=True, encoding="utf-8", env=env, check=False
+        [sys.executable, "-I", *flags, script, *args], capture_output=True, text=True, encoding="utf-8", env=env, check=False
     )
 
 
@@ -150,11 +160,7 @@ def test_plan_says_when_everything_is_installed(tmp_path):
 def test_plan_for_another_size_than_the_installed_one_asks_for_consent(tmp_path):
     # --plan picks 1.7B by itself on a computer with an NVIDIA GPU, also when 0.6B is the size that is installed.
     home = tmp_path / "h"
-    _fake_venv(home)
-    for repo in (lhome.ASR_REPOS["0.6B"], lhome.ALIGNER_REPO):
-        os.makedirs(lhome.model_dir(repo, str(home)))
-    with open(os.path.join(lhome.models_dir(str(home)), "selected.json"), "w", encoding="utf-8") as f:
-        json.dump({"asr": "0.6B"}, f)
+    _fake_install(home)
     r = _run(SETUP, "--plan", "--size", "1.7B", "--torch", "cuda", "--home", str(home), env=_env())
     assert "yes, with Qwen3-ASR 0.6B" in r.stdout
     assert "would CHANGE it to 1.7B" in r.stdout and "tell the user the size and ask first" in r.stdout
@@ -189,7 +195,7 @@ def _call(monkeypatch, *argv: str):
 
 
 def test_the_script_switches_to_the_installed_python_once(user, monkeypatch, tmp_path):
-    home = _fake_venv(tmp_path / "h")
+    home = _fake_install(tmp_path / "h")
     code, calls = _call(monkeypatch, "a.wav", "--home", home, "--out", "o.json")
     assert code == 7 and len(calls) == 1
     command, env = calls[0]
@@ -212,7 +218,22 @@ def test_without_an_install_the_script_names_setup_and_consent(user, monkeypatch
     code, calls = _call(monkeypatch, "a.wav")
     assert code == 3 and calls == []
     err = capsys.readouterr().err
-    assert "setup.py" in err and "--plan" in err and "consent" in err
+    assert "setup.py" in err and "--plan" in err and "consent" in err and "is not there" in err
+
+
+@pytest.mark.parametrize("missing", ["selected.json", "aligner"])
+def test_an_unfinished_setup_is_named_and_its_python_is_not_started(user, monkeypatch, tmp_path, capsys, missing):
+    # An interrupted setup leaves a Python without packages or models; started, it ends in a traceback.
+    home = _fake_install(tmp_path / "h")
+    if missing == "aligner":
+        os.rmdir(lhome.model_dir(lhome.ALIGNER_REPO, home))
+    else:
+        os.remove(os.path.join(lhome.models_dir(home), "selected.json"))
+    monkeypatch.setattr(lhome.importlib.util, "find_spec", lambda name: None)
+    code, calls = _call(monkeypatch, "a.wav", "--home", home)
+    assert code == 3 and calls == []
+    err = capsys.readouterr().err
+    assert "was not finished" in err and "--plan" in err and "consent" in err
 
 
 def test_model_choice_and_checksum(tmp_path):
@@ -298,8 +319,10 @@ def test_cli_without_models_explains_how_to_get_them(tmp_path, vocal):
         wf.setsampwidth(2)
         wf.setframerate(SR)
         wf.writeframes((vocal[:SR] * 32767).astype("<i2").tobytes())
-    r = _run(CLI, str(wav), env=_env(OPENTUNE_LYRICS_HOME=str(tmp_path / "empty")))
-    assert r.returncode != 0 and "setup.py" in r.stderr
+    # -S hides the installed packages: the script must say this before it imports numpy, which a user may not have.
+    r = _run(CLI, str(wav), env=_env(OPENTUNE_LYRICS_HOME=str(tmp_path / "empty")), flags=("-S",))
+    assert r.returncode == 3, r.stderr
+    assert "setup.py" in r.stderr and "--plan" in r.stderr and "consent" in r.stderr
 
 
 def _setup_module():

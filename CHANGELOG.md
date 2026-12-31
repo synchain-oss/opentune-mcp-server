@@ -29,8 +29,9 @@ which has not been verified against a real build. The package version does not c
   In WorkBuddy AI 5.13.4 the server (Add MCP) and the skills (its skills folder) were tried with a small model on a real
   OpenTune; its plugin page depends on the account and was not available there. `npm run plugin:build` refuses manifests that disagree.
 - The skills say what to do with a clip that has no notes yet, which is the state of every freshly imported clip. `opentune-beat-grid`
-  gives the average lead or lag of the vocal from the audio alone (`align --max-lag-sec`, a quarter of a beat), without changing the
-  project, and the script names that step itself when its first comparison is not sure. `opentune-tuning-workflow` and
+  gives the average lead or lag of the vocal from the audio alone (new command `lead-lag`), without changing the project. It
+  gives a number only when the parts of the song agree on it, and names both when the audio fits two. `align` names that command
+  when its comparison is not sure, and `timing-plan` warns (`FEW_ONSETS`) when it compared fewer than 8 onsets. `opentune-tuning-workflow` and
   `opentune-lyrics-timeline` create the notes of the wanted word only, then change them. Found by running small models on a real
   OpenTune.
 - `compatibility.json` can name the platforms a build was checked on (`verifiedOn`). This version was run against

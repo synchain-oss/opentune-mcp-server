@@ -239,7 +239,9 @@ describe('a clip without notes', () => {
       const { text } = readSkill(skill);
       const advice = text.slice(text.indexOf('**0 notes?**'));
       expect(text).toContain('**0 notes?**');
-      expect(advice.slice(0, 500)).toContain(skill === 'opentune-beat-grid' ? '--max-lag-sec' : '`retune_speed: 0`');
+      expect(advice.slice(0, 500)).toContain(
+        skill === 'opentune-beat-grid' ? ' lead-lag --paths-file ' : '`retune_speed: 0`',
+      );
     },
   );
 });

@@ -1347,6 +1347,21 @@ describe('the timing plan', () => {
     expect(plan.counts).toEqual({ flagged: 0, calls: 0, remainingSuggestions: 0 });
   });
 
+  it('says when too few onsets were compared to speak for the whole take', () => {
+    // A clip in which one word was tuned holds the notes of that word only.
+    const twelve = Array.from({ length: 12 }, (_, i) => ({ ...beats[0], index: i, timeSec: i * 0.5 }));
+    const long = { ...grid, beats: twelve, segments: [{ ...(grid.segments as Json[])[0], endSec: 6 }] };
+    const codes = (count: number) => {
+      const notes = page(Array.from({ length: count }, (_, i) => note(i, 0.58 + i * 0.5, 5.08 + i * 0.5)));
+      return timingPlan({ grid: long, notes, gridOffsetSec: 0 }).warnings;
+    };
+    const few = codes(1).find((w) => w.code === 'FEW_ONSETS');
+    expect(few?.detail).toContain('only 1 onset(s) were compared');
+    expect(few?.detail).toContain('lead-lag');
+    expect(codes(7).map((w) => w.code)).toContain('FEW_ONSETS');
+    expect(codes(8).map((w) => w.code)).not.toContain('FEW_ONSETS');
+  });
+
   it('flags the notes that stay off after the global offset, and gives the shift', () => {
     const notes = page([note(0, 0.54, 5.04), note(1, 1.04, 5.54), note(2, 1.8, 6.3)]);
     const plan = timingPlan({ grid, notes, gridOffsetSec: 0 });

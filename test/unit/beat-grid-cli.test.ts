@@ -31,7 +31,7 @@ interface BeatGridModule {
 const { DEFAULT_MERGE_CENTS, DEFAULT_MERGE_GAP_MS, DEFAULT_MIN_NOTE_MS, EXIT, MAX_OPS_PER_CALL, main, parseArgs } =
   beatGridModule as unknown as BeatGridModule;
 
-const COMMANDS = ['status', 'install', 'analyze', 'timing-plan', 'align'];
+const COMMANDS = ['status', 'install', 'analyze', 'timing-plan', 'align', 'lead-lag'];
 /** A user folder that does not exist, so that no test reads the real one. */
 const NO_USER = path.join(os.tmpdir(), 'ot-beat-no-such-user');
 const DEFAULT_FOLDER = path.join(NO_USER, '.opentune-mcp', 'beat-grid');
@@ -408,9 +408,9 @@ describe('SKILL.md', () => {
     expect([...text.matchAll(/beat-grid\.mjs/g)].length).toBe(commands.length);
     expect(text).toContain('- `SKILL_DIR`: the folder that contains this `SKILL.md`');
     expect(text).toContain('- `WORK_DIR`: ');
-    // And the commands are all there: status, install (plan and --yes), analyze, timing-plan, align.
+    // And the commands are all there.
     const names = commands.map((command) => argvOf(command)[0]);
-    for (const name of ['status', 'install', 'analyze', 'timing-plan', 'align']) expect(names).toContain(name);
+    for (const name of COMMANDS) expect(names).toContain(name);
   });
 
   it('shows commands the script accepts', () => {
@@ -492,7 +492,7 @@ describe('SKILL.md', () => {
       expect(command, command).not.toMatch(/sourcePath|output\.path/);
       // No double-quoted placeholder either: whatever fills it would be filled into a shell string.
       expect(command, command).not.toMatch(/"<[^">]*>"/);
-      if (name === 'align') {
+      if (name === 'align' || name === 'lead-lag') {
         expect(argv, command).toContain('--paths-file');
         expect(argv, command).not.toContain('--vocal');
         expect(argv, command).not.toContain('--backing');

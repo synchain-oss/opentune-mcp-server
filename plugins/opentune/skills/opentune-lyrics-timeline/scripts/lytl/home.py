@@ -107,8 +107,8 @@ def run_in_venv(script: str, argv: list[str]) -> int | None:
     """Run ``script`` again with the Python of the environment that setup.py made, and return its exit code.
 
     So the script can be started with any Python 3, with the same command in every shell. None means: go on in
-    this process (it is that Python already, or a test back end is used, or there is no environment but this
-    Python has the packages).
+    this process (it is that Python already, or a test back end is used, or there is no finished install but
+    this Python has the packages).
     """
     ap = argparse.ArgumentParser(add_help=False, allow_abbrev=False)
     ap.add_argument("--home")
@@ -122,14 +122,16 @@ def run_in_venv(script: str, argv: list[str]) -> int | None:
         print(f"error: {exc}", file=sys.stderr)
         return 2
     python = venv_python(home)
-    if os.path.isfile(python):
+    if installed(home):
         return subprocess.call([python, "-I", script, *argv], env={**os.environ, IN_VENV_ENV: "1"})
     if importlib.util.find_spec("qwen_asr") is not None:
         return None
     setup = os.path.join(os.path.dirname(script), "setup.py")
+    # An interrupted setup leaves an environment without packages, or without all models.
+    state = "was not finished" if os.path.isfile(python) else "is not there"
     print(
-        f"error: the lyrics timeline is not installed in {home}. Run {setup} with --plan, tell the user the size "
-        "and ask for consent before running it with --yes.",
+        f"error: the lyrics timeline is not installed: its setup in {home} {state}. Run {setup} with --plan, tell the "
+        "user the size and ask for consent before running it with --yes; it keeps the files that are already there.",
         file=sys.stderr,
     )
     return 3

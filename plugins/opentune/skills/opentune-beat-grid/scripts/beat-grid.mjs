@@ -15,6 +15,7 @@
 //                                  [--threshold-ms 30] [--subdivision 1|2|4] [--merge-gap-ms 30]
 //                                  [--merge-cents 300] [--min-note-ms 60]
 //   node beat-grid.mjs align --vocal <wav> --backing <wav> [--max-lag-sec 2]
+//   node beat-grid.mjs lead-lag --vocal <wav> --backing <wav> --bpm <n>
 //
 // Exit codes: 0 success; 2 usage or unreadable input; 3 not installed (or no data folder);
 // 4 install, download or checksum failure; 5 the analyzer reported an error (its JSON is printed).
@@ -69,6 +70,8 @@ export const DEFAULT_MIN_NOTE_MS = 60;
 export const ALIGN_FRAME_HZ = 100;
 export const ALIGN_MAX_LAG_SEC = 2;
 export const ALIGN_MIN_CONFIDENCE = 1.5;
+// timing-plan: below this many onsets their median says nothing about the whole take.
+export const FEW_ONSETS = 8;
 export const EXIT = Object.freeze({
   OK: 0,
   USAGE: 2,
@@ -145,6 +148,16 @@ ${HOME_HELP}
     confident) and gridOffsetSec = (vocal clip startTimelineSec - clipInContentSec) + lagSec as a formula.
     Reads 16, 24 and 32 bit PCM and 32 bit float WAV files (absolute paths). --home is accepted and ignored.
 `,
+  'lead-lag': `beat-grid lead-lag --vocal <wav> --backing <wav> | --paths-file <paths.json> --bpm <n>
+                        [--home <folder>]
+    --paths-file: a JSON file {"vocal": "<wav>", "backing": "<wav>"}, as for align.
+    How early or late the vocal is on average, for two files that start together. --bpm is the tempo of the
+    backing track (from analyze; the highest one when it has several). The onsets of the vocal are compared
+    with the nearest beats or off-beats of the backing in short parts of the song, and a number is given only
+    when the parts agree. result: clear (leadLagMs, positive is late), two_possible (possibleMs: the audio
+    fits both) or none (no steady lead or lag). meaning says it in one sentence. It is the singer's timing,
+    not a placement: never add it to --grid-offset-sec. Reads the same WAV files as align.
+`,
 });
 
 const USAGE = `beat-grid: tempo and beat grid for OpenTune, from the opentune-beats analyzer.
@@ -156,6 +169,7 @@ Commands (beat-grid <command> --help prints the usage of one):
   analyze       Run the analyzer on a WAV file.
   timing-plan   Turn a beat grid and the notes of a vocal into opentune_edit_timing batches.
   align         Check whether a vocal file and a backing file start together.
+  lead-lag      How early or late a vocal is on average, from the audio alone (no notes needed).
 
 Exit codes: 0 success, 2 usage or unreadable input, 3 not installed, 4 install failure,
 5 the analyzer reported an error. Data folder: --home, else OPENTUNE_BEATS_HOME, else the default folder
@@ -1889,6 +1903,13 @@ export function timingPlan({
       code: 'NO_USABLE_NOTES',
       detail: 'no onset with both a timeline time inside the grid and a content time was found',
     });
+  else if (considered.length < FEW_ONSETS)
+    warnings.push({
+      code: 'FEW_ONSETS',
+      detail:
+        `only ${String(considered.length)} onset(s) were compared: globalOffsetMs is the lead or lag of these notes, not of the ` +
+        'whole take. For the take, run lead-lag, or create notes for the rest of the clip first',
+    });
 
   // Every batch is listed so that the size of the job is visible, but only the first can be applied:
   // see BETWEEN_BATCHES. The later ones carry no revision on purpose.
@@ -2258,9 +2279,6 @@ export function pickPeak(correlation, maxLag) {
   };
 }
 
-/** A quarter of a beat at 60 BPM: a search within it needs no advice to search closer. */
-const ALIGN_NARROW_LAG_SEC = 0.25;
-
 /**
  * Whether the events of a vocal file and a backing file line up, and by how much they are apart:
  * onset envelopes of both at ALIGN_FRAME_HZ, cross-correlated within +-maxLagSec.
@@ -2305,10 +2323,7 @@ export function align({ vocal, backing, maxLagSec = ALIGN_MAX_LAG_SEC } = {}) {
         `the best match is only ${String(round(peak.confidence, 2))} times better than the next best one (confident from ` +
         `${String(ALIGN_MIN_CONFIDENCE)}); a steady rhythm or a vocal that does not follow the backing's events makes several offsets look alike` +
         // Said here too, because small models stop at "not confident" without looking the next step up.
-        (maxLagSec > ALIGN_NARROW_LAG_SEC
-          ? '. If both files start together, run align again with --max-lag-sec 15 / BPM (a quarter of a beat, 0.125 at 120 BPM): ' +
-            'lagSec is then the average lead or lag of the vocal'
-          : ''),
+        '. If both files start together, the command lead-lag (same files, --bpm <tempo>) tells how early or late the vocal is',
     });
   return {
     schemaVersion: 1,
@@ -2335,6 +2350,123 @@ export function align({ vocal, backing, maxLagSec = ALIGN_MAX_LAG_SEC } = {}) {
     vocal: vocalFrames.info,
     backing: backingFrames.info,
     warnings,
+  };
+}
+
+// lead-lag: the song is cut into parts of 2.5 s. An offset that is real shows in most of them, a chance
+// match of a free rhythm in a few, so the mean over the parts divided by its standard error tells them
+// apart at any length and density, which the size of the correlation does not. Of simulated free rhythms of
+// 30 to 180 s fewer than 1 in 100 pass 4.5; of vocals on the beat with 20 ms of jitter, 98 in 100 do.
+export const LEAD_LAG_MIN_STRENGTH = 4.5;
+const LEAD_LAG_PART_FRAMES = 250;
+const LEAD_LAG_MIN_PARTS = 6;
+/** How far to search, in beats: a little over half a beat, so that a peak at half a beat is a peak. */
+const LEAD_LAG_SPAN_BEATS = 0.6;
+/** Smoothing of the correlation in frames (a standard deviation of 20 ms), for singers who are not a metronome. */
+const LEAD_LAG_SMOOTH_FRAMES = 2;
+/** A peak this close to the highest one fits the audio about as well. */
+const LEAD_LAG_NEAR_PEAK = 0.7;
+
+/**
+ * The average lead or lag from two onset envelopes and the beat length: `{ result, lagsSec, strength, parts }`.
+ * Of the offsets that fit about equally well the smallest is the lead or lag, unless the next one is less than
+ * twice as large: then the vocal may as well belong to the neighbouring beat, and both are returned.
+ */
+export function leadLagOf(vocal, backing, beatSec) {
+  const maxLag = Math.max(2, Math.round(beatSec * LEAD_LAG_SPAN_BEATS * ALIGN_FRAME_HZ));
+  const size = 2 * maxLag + 1;
+  const pad = 3 * LEAD_LAG_SMOOTH_FRAMES;
+  const kernel = Array.from({ length: 2 * pad + 1 }, (_, j) =>
+    Math.exp(-0.5 * ((j - pad) / LEAD_LAG_SMOOTH_FRAMES) ** 2),
+  );
+  const kernelSum = kernel.reduce((sum, weight) => sum + weight, 0);
+  const total = new Float64Array(size);
+  const parts = [];
+  for (let start = 0; start < vocal.length; start += LEAD_LAG_PART_FRAMES) {
+    const end = Math.min(vocal.length, start + LEAD_LAG_PART_FRAMES);
+    const raw = new Float64Array(size + 2 * pad);
+    for (let i = 0; i < raw.length; i++) {
+      const k = i - maxLag - pad;
+      const to = Math.min(end, backing.length + k);
+      for (let t = Math.max(start, k); t < to; t++) raw[i] += vocal[t] * backing[t - k];
+    }
+    const part = new Float64Array(size);
+    let mean = 0;
+    for (let i = 0; i < size; i++) {
+      for (let j = 0; j < kernel.length; j++) part[i] += (kernel[j] * raw[i + j]) / kernelSum;
+      mean += part[i] / size;
+    }
+    for (let i = 0; i < size; i++) part[i] -= mean;
+    if (part.every((value) => value === 0)) continue;
+    for (let i = 0; i < size; i++) total[i] += part[i];
+    parts.push(part);
+  }
+  const count = parts.length;
+  const none = { result: 'none', lagsSec: [], strength: 0, parts: count };
+  if (count < LEAD_LAG_MIN_PARTS) return none;
+  const peaks = [];
+  for (let i = 1; i < size - 1; i++) {
+    if (!(total[i] > 0 && total[i] > total[i - 1] && total[i] >= total[i + 1])) continue;
+    const curve = total[i - 1] - 2 * total[i] + total[i + 1];
+    const fraction = curve < 0 ? (0.5 * (total[i - 1] - total[i + 1])) / curve : 0;
+    peaks.push({ index: i, value: total[i], lagSec: (i - maxLag + fraction) / ALIGN_FRAME_HZ });
+  }
+  if (peaks.length === 0) return none;
+  const best = peaks.reduce((a, b) => (b.value > a.value ? b : a));
+  const mean = best.value / count;
+  const spread = parts.reduce((sum, part) => sum + (part[best.index] - mean) ** 2, 0);
+  const error = Math.sqrt(spread / (count - 1) / count);
+  const strength = error > 0 ? Math.min(ALIGN_CONFIDENCE_CAP, mean / error) : ALIGN_CONFIDENCE_CAP;
+  if (strength < LEAD_LAG_MIN_STRENGTH) return { ...none, strength };
+  const [first, second] = peaks
+    .filter((peak) => peak.value >= LEAD_LAG_NEAR_PEAK * best.value)
+    .map((peak) => peak.lagSec)
+    .sort((a, b) => Math.abs(a) - Math.abs(b));
+  const two = second !== undefined && Math.abs(second) < 2 * Math.abs(first);
+  return { result: two ? 'two_possible' : 'clear', lagsSec: two ? [first, second] : [first], strength, parts: count };
+}
+
+/** "45 ms late", "60 ms early": a lead or lag as a person says it. */
+const earlyOrLate = (ms) => `${String(Math.abs(ms))} ms ${ms < 0 ? 'early' : 'late'}`;
+
+/**
+ * How early or late a vocal is on average against a backing file that starts at the same moment, from the audio
+ * alone: for a clip that has no notes yet.
+ */
+export function leadLag({ vocal, backing, bpm } = {}) {
+  if (typeof vocal !== 'string' || vocal === '' || typeof backing !== 'string' || backing === '')
+    throw new BeatGridError('USAGE', 'lead-lag needs --vocal <wav> and --backing <wav>', EXIT.USAGE);
+  if (!isFiniteNumber(bpm) || bpm < 20 || bpm > 400)
+    throw new BeatGridError('USAGE', '--bpm must be a number from 20 to 400', EXIT.USAGE);
+  const vocalFrames = frameEnergies(vocal);
+  const backingFrames = frameEnergies(backing);
+  const found = leadLagOf(onsetEnvelope(vocalFrames.energies), onsetEnvelope(backingFrames.energies), 60 / bpm);
+  const possibleMs = found.lagsSec.map((sec) => Math.round(sec * 1000));
+  const [first, second] = possibleMs;
+  const meaning =
+    found.result === 'clear'
+      ? `If both files start together, the vocal is on average ${earlyOrLate(first)}, measured from the nearest beat or off-beat of the backing.`
+      : found.result === 'two_possible'
+        ? `If both files start together, the vocal is either ${earlyOrLate(first)} or ${earlyOrLate(second)}; the audio fits both. Name both and ask the user which one they hear.`
+        : 'The audio shows no steady lead or lag of the vocal. That does not mean that it is on the beat: give no number.';
+  return {
+    schemaVersion: 1,
+    tool: 'beat-grid',
+    command: 'lead-lag',
+    result: found.result,
+    leadLagMs: found.result === 'clear' ? first : null,
+    possibleMs,
+    meaning,
+    strength: round(found.strength, 2),
+    strengthNeeded: LEAD_LAG_MIN_STRENGTH,
+    parts: found.parts,
+    bpm,
+    conventions: {
+      leadLagMs: 'positive: the vocal is late; negative: early; null when there is not exactly one answer',
+      gridOffsetSec: "this is the singer's timing, not a placement: never add it to --grid-offset-sec",
+    },
+    vocal: vocalFrames.info,
+    backing: backingFrames.info,
   };
 }
 
@@ -2375,6 +2507,7 @@ const COMMAND_OPTIONS = Object.freeze({
     home: 'value',
   },
   align: { vocal: 'value', backing: 'value', 'max-lag-sec': 'value', 'paths-file': 'value', home: 'value' },
+  'lead-lag': { vocal: 'value', backing: 'value', bpm: 'value', 'paths-file': 'value', home: 'value' },
 });
 
 // The paths a command takes from a --paths-file, by the key they have in that file. A path that an
@@ -2385,8 +2518,9 @@ const PATHS_FILE_KEYS = Object.freeze({
   analyze: ['input'],
   'timing-plan': ['grid', 'notes'],
   align: ['vocal', 'backing'],
+  'lead-lag': ['vocal', 'backing'],
 });
-const ALL_PATHS_FILE_KEYS = Object.freeze(Object.values(PATHS_FILE_KEYS).flat());
+const ALL_PATHS_FILE_KEYS = Object.freeze([...new Set(Object.values(PATHS_FILE_KEYS).flat())]);
 
 /** The text without a byte order mark at its start. */
 const withoutBom = (text) => (text.charCodeAt(0) === 0xfeff ? text.slice(1) : text);
@@ -2446,7 +2580,7 @@ export function parseArgs(argv) {
 
 /**
  * The paths of one command from its --paths-file: a JSON object of strings with the keys input (analyze), grid
- * and notes (timing-plan), vocal and backing (align). The command takes its own keys and leaves the others,
+ * and notes (timing-plan), vocal and backing (align, lead-lag). The command takes its own keys and leaves the others,
  * so one file can serve every command; a key that no command knows is refused (a typo would otherwise
  * be ignored). Returns {} without --paths-file. A path comes from the command line or from the file, not both.
  */
@@ -2662,12 +2796,19 @@ export async function main(
       writeJson(out, parsed.options.summary === true ? summarizePlan(plan) : plan);
       return EXIT.OK;
     }
-    if (parsed.command === 'align') {
+    if (parsed.command === 'align' || parsed.command === 'lead-lag') {
+      const name = parsed.command;
       const fromFile = pathsFromFile(parsed, cwd);
       const vocalFile = parsed.options.vocal ?? fromFile.vocal;
       const backingFile = parsed.options.backing ?? fromFile.backing;
-      if (vocalFile === undefined) throw usageError('align needs --vocal <wav>', 'align');
-      if (backingFile === undefined) throw usageError('align needs --backing <wav>', 'align');
+      if (vocalFile === undefined) throw usageError(`${name} needs --vocal <wav>`, name);
+      if (backingFile === undefined) throw usageError(`${name} needs --backing <wav>`, name);
+      if (name === 'lead-lag') {
+        const bpm = parseNumberOption(parsed.options, 'bpm', { min: 20, max: 400 });
+        if (bpm === null) throw usageError('lead-lag needs --bpm <tempo of the backing track>', name);
+        writeJson(out, leadLag({ vocal: path.resolve(cwd, vocalFile), backing: path.resolve(cwd, backingFile), bpm }));
+        return EXIT.OK;
+      }
       const maxLagSec = parseNumberOption(parsed.options, 'max-lag-sec', {
         fallback: ALIGN_MAX_LAG_SEC,
         min: 0.01,

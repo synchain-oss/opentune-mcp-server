@@ -139,10 +139,10 @@ nothing is installed; with an installed analyzer the release state does not matt
    `WORK_DIR/notes.json`). It writes one file with every note on both clocks; the result has the `output.path` actually used
    (a taken name gets a number, nothing is overwritten) and the `clip_revision`. If the clip is edited while it reads, it answers
    `REVISION_CONFLICT` and writes no file: read again. `timing-plan` takes that file as it is; do not page or merge anything yourself.
-   **0 notes?** An imported clip has none until it is tuned. You can still say how early or late the vocal is, and nothing changes in
-   the project: run `align` (step 2) with `--max-lag-sec` set to 15 / BPM (a quarter of a beat; 0.125 at 120 BPM). When both clips have
-   the same `startTimelineSec - clipInContentSec`, `lagSec` is the average lead or lag of the vocal: give it, and say that it assumes
-   both files start together. Single notes need stored notes, which `opentune_autotune_range` creates while it corrects the pitch: ask first.
+   **0 notes?** An imported clip has none until it is tuned; notes for only a few words say nothing about the whole take either. You can still say how
+   early or late the vocal is, and nothing changes in the project: write the paths file of step 2 and run `node "SKILL_DIR/scripts/beat-grid.mjs" lead-lag --paths-file "WORK_DIR/beat-paths.json" --bpm <bpm>`
+   (the tempo you found; the highest one if there are several). Tell the user its `meaning`, in their language. It is for two clips with the same `startTimelineSec - clipInContentSec`, and it is the
+   singer's timing: never add it to `gridOffsetSec`. Single notes need stored notes, which `opentune_autotune_range` creates while it corrects the pitch: ask first.
 2. **Find where the grid sits on the timeline, and check it yourself.** The grid counts seconds from the start of the backing-track
    file. Take the `sourcePath` of the vocal clip and of the backing clip from `opentune_get_project`, put them in the paths file as
    `vocal` and `backing` (never on the command line) and run:
@@ -150,7 +150,7 @@ nothing is installed; with an installed analyzer the release state does not matt
    It compares the onsets of the two files (100 Hz envelopes, within +-2 s; WAV files of 16, 24 or 32 bit PCM or 32 bit float); `lagSec` is
    positive when the vocal's events come later in its file. Then `gridOffsetSec = (vocal clip startTimelineSec - clipInContentSec) + lagSec`.
    - `confident: true` (`confidence` 1.5 or more: the best match is that many times better than the
-     next one): use it, do not ask the user. If it differs by more than 20 ms from the backing clip's
+     next one) without a `--max-lag-sec` of your own: use it, do not ask the user. If it differs by more than 20 ms from the backing clip's
      own `startTimelineSec - clipInContentSec`, tell the user in one sentence that the backing track is
      placed differently from where the vocal was recorded against it.
    - Otherwise (`confident: false`, `NO_ONSETS`, `LAG_AT_LIMIT`, a `sourcePath` that is `null` or not a

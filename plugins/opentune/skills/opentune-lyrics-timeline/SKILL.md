@@ -32,7 +32,7 @@ Every command is `PYTHON "SKILL_DIR/scripts/<script>.py" ...`, the same in Power
 these names before you run a command. They are not variables that a shell knows:
 
 - `PYTHON`: `python` on Windows (`py -3` when that is not found), `python3` on macOS. Any Python 3.10 to 3.14 will do:
-  `lyrics_timeline.py` switches to the installed environment by itself.
+  `lyrics_timeline.py` switches to the installed environment by itself. When the plan says that this Python version is not supported, try another one before you stop: on Windows `py -0` lists them, then use for example `py -3.12`; on macOS try `python3.12`.
 - `SKILL_DIR`: the folder that contains this `SKILL.md`, as an absolute path.
 - `WORK_DIR`: the absolute path of a folder where you may write temporary files: the workspace, or the temp folder.
 
@@ -206,7 +206,7 @@ line (`line_in_section: 1`), the token with `text: 深`. Its `start` to `end` is
    file is the track's `audio.name`. Each track is its own clip with its own content clock.
 3. Call `opentune_get_notes` with that `clip`, `clock: content`, `from` = token `start` and `to` =
    token `end` (a few tens of ms of margin is fine). If the token has `notes[]`, use those
-   `note_index` values, for example the second note only. **0 notes?** An imported clip has none until it is tuned: create them for this range only with `opentune_autotune_range` (`mode: regenerate`, `ranges` with `from_sec` / `to_sec` of the token, `scale: {root: 0, scale: "chromatic"}`, `retune_speed: 0`), then read the notes again. That is an undo step of its own; say so in the report.
+   `note_index` values, for example the second note only. **0 notes?** An imported clip has none until it is tuned: create them for this range only with `opentune_autotune_range` (`mode: regenerate`, `ranges` with `from_sec` / `to_sec` of the token, `scale: {root: 0, scale: "chromatic"}`, `retune_speed: 0`), then read the notes again. That is an undo step of its own; say so in the report. The clip then has notes for this range only: a later key estimate, phrase list or measurement of the whole clip covers only that.
 4. Call `opentune_edit_notes` with `dry_run: true` first, using the notes from step 3, and check which notes change and by how much.
 5. If the request names the change (word and amount), apply it and report what changed and how to undo it, in the user's terms (see the ground rules of `opentune-tuning-workflow`).
    Ask first only if the word matches several places or the amount is unclear.
