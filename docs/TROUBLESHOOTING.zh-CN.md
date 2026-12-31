@@ -20,7 +20,7 @@ OpenTune 带着控制接口在运行,并且本服务已验证过它。有多个�
 
 ### Status PROTOCOL_MISMATCH
 
-OpenTune 使用的控制协议版本本服务不支持。请更新 OpenTune 或本服务,使双方都支持协议主版本 1。
+OpenTune 使用的控制协议版本本服务不支持。请更新 OpenTune 或本服务,使双方都支持协议主版本 1。用 2026-12-12 起的上游源码构建的 OpenTune(例如 1.8.4)只支持协议 2,本服务还没有支持它的版本。这种情况更新没有用,请换用[列出的构建](COMPATIBILITY.md#which-opentune-build-goes-with-which-server),或用更早的上游源码构建。
 
 ### Status STARTING
 

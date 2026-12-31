@@ -33,7 +33,9 @@ which OpenTune windows are open.
 ### Status PROTOCOL_MISMATCH
 
 OpenTune speaks a control protocol version this server does not support. Update OpenTune or this server so that both
-support protocol major 1.
+support protocol major 1. A build of upstream OpenTune from source since 2026-12-12, for example 1.8.4, speaks only
+protocol 2, and no version of this server supports that yet. Updating does not help there: use one of the
+[listed builds](COMPATIBILITY.md#which-opentune-build-goes-with-which-server) or a build from older upstream source.
 
 ### Status STARTING
 
