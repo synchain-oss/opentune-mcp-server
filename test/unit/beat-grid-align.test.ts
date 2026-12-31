@@ -10,7 +10,7 @@ import path from 'node:path';
 
 import { afterEach, describe, expect, it } from 'vitest';
 
-import * as beatGridModule from '../../plugins/opentune/skills/beat-grid/scripts/beat-grid.mjs';
+import * as beatGridModule from '../../plugins/opentune/skills/opentune-beat-grid/scripts/beat-grid.mjs';
 import { tempDir } from '../support/context.js';
 import {
   backingTrack,

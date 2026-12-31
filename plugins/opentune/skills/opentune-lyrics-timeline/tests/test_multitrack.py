@@ -296,7 +296,7 @@ def _wav(path, x: np.ndarray) -> str:
 
 
 def _cli(*args: str) -> subprocess.CompletedProcess[str]:
-    env = {k: v for k, v in os.environ.items() if k not in ("CLAUDE_PLUGIN_DATA", "OPENTUNE_LYRICS_HOME")}
+    env = {k: v for k, v in os.environ.items() if k not in ("CLAUDE_PLUGIN_DATA", "CLAUDE_CONFIG_DIR", "OPENTUNE_LYRICS_HOME")}
     return subprocess.run(
         [sys.executable, "-I", CLI, *args], capture_output=True, text=True, encoding="utf-8", env=env, check=False
     )
@@ -327,7 +327,8 @@ def test_cli_with_several_tracks_and_labels(tmp_path):
     assert r.returncode != 0 and "matches no audio file" in r.stderr
 
 
-def test_cli_rejects_an_unsupported_language_before_loading_models(tmp_path):
+def test_cli_rejects_an_unsupported_language_before_loading_models(tmp_path, monkeypatch):
+    monkeypatch.setenv("OPENTUNE_LYRICS_IN_VENV", "1")  # as in the installed Python, which has the packages
     wav = _wav(tmp_path / "v.wav", np.zeros(SR, dtype=np.float32))
     # The real back end is selected; the error must come before it looks for any model.
     r = _cli(wav, "--lyrics-text", "สวัสดีครับ", "--language", "auto")

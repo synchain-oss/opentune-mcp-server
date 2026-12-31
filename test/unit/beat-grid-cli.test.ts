@@ -2,10 +2,12 @@
 // SPDX-License-Identifier: MIT
 
 // The command line of the beat-grid skill: per-command help, the data folder (--home before the
-// environment), the merge options and --summary of the timing plan, the notes file written by
-// opentune_get_notes, and SKILL.md itself (every command it shows carries --home and parses, the
-// thresholds it names are the ones the script uses). All data is synthetic.
+// environment, then one default folder), the merge options and --summary of the timing plan, the notes
+// file written by opentune_get_notes, a start through a linked folder, and SKILL.md itself (every command
+// it shows works in every client and parses, the thresholds it names are the ones the script uses). All
+// data is synthetic, and the user folder is always a made-up one.
 
+import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -14,7 +16,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 
 import { REPO } from '../support/plugin-tree.js';
 import { backingTrack, irregularHits, vocalTrack, wavFile } from '../support/synthetic-audio.js';
-import * as beatGridModule from '../../plugins/opentune/skills/beat-grid/scripts/beat-grid.mjs';
+import * as beatGridModule from '../../plugins/opentune/skills/opentune-beat-grid/scripts/beat-grid.mjs';
 
 type Json = Record<string, unknown>;
 interface BeatGridModule {
@@ -30,6 +32,9 @@ const { DEFAULT_MERGE_CENTS, DEFAULT_MERGE_GAP_MS, DEFAULT_MIN_NOTE_MS, EXIT, MA
   beatGridModule as unknown as BeatGridModule;
 
 const COMMANDS = ['status', 'install', 'analyze', 'timing-plan', 'align'];
+/** A user folder that does not exist, so that no test reads the real one. */
+const NO_USER = path.join(os.tmpdir(), 'ot-beat-no-such-user');
+const DEFAULT_FOLDER = path.join(NO_USER, '.opentune-mcp', 'beat-grid');
 const cleanup: (() => void)[] = [];
 afterEach(() => {
   for (const step of cleanup.splice(0)) step();
@@ -48,6 +53,7 @@ async function run(argv: string[], env: Record<string, string> = {}, extra: Json
   let err = '';
   const code = await main(argv, {
     env,
+    userHome: NO_USER,
     out: (text: string) => (out += text),
     err: (text: string) => (err += text),
     ...extra,
@@ -115,25 +121,24 @@ describe('help for each command', () => {
 
   it('names the data folder priority in the general usage', async () => {
     const bare = await run([]);
-    expect(bare.out).toMatch(/--home.*OPENTUNE_BEATS_HOME.*CLAUDE_PLUGIN_DATA/s);
+    expect(bare.out).toMatch(/--home.*OPENTUNE_BEATS_HOME.*\.opentune-mcp\/beat-grid/s);
+    expect(bare.out).not.toContain('CLAUDE_');
   });
 });
 
 describe('--home and the environment', () => {
   const folderA = path.join(os.tmpdir(), 'ot-beat-home-a');
   const folderB = path.join(os.tmpdir(), 'ot-beat-home-b');
-  const folderC = path.join(os.tmpdir(), 'ot-beat-home-c');
 
-  it('takes --home before OPENTUNE_BEATS_HOME and CLAUDE_PLUGIN_DATA, and says which it used', async () => {
-    const env = { OPENTUNE_BEATS_HOME: folderB, CLAUDE_PLUGIN_DATA: folderC };
+  it('takes --home before OPENTUNE_BEATS_HOME and the default folder, and says which it used', async () => {
+    const env = { OPENTUNE_BEATS_HOME: folderB };
     const fromOption = await run(['status', '--home', folderA], env);
     expect(fromOption.json).toMatchObject({ home: path.resolve(folderA), homeSource: '--home' });
     const fromEquals = await run(['status', `--home=${folderA}`], env);
     expect(fromEquals.json).toMatchObject({ home: path.resolve(folderA), homeSource: '--home' });
     const fromBeatsHome = await run(['status'], env);
     expect(fromBeatsHome.json).toMatchObject({ home: path.resolve(folderB), homeSource: 'OPENTUNE_BEATS_HOME' });
-    const fromPluginData = await run(['status'], { CLAUDE_PLUGIN_DATA: folderC });
-    expect(fromPluginData.json).toMatchObject({ home: path.resolve(folderC), homeSource: 'CLAUDE_PLUGIN_DATA' });
+    expect((await run(['status'])).json).toMatchObject({ home: DEFAULT_FOLDER, homeSource: 'default' });
   });
 
   it('is accepted by every command', () => {
@@ -151,21 +156,18 @@ describe('--home and the environment', () => {
   it('treats an empty --home as not given', async () => {
     const result = await run(['status', '--home', ''], { OPENTUNE_BEATS_HOME: folderB });
     expect(result.json).toMatchObject({ home: path.resolve(folderB), homeSource: 'OPENTUNE_BEATS_HOME' });
-    const none = await run(['status', '--home', '']);
+    expect((await run(['status', '--home', ''])).json).toMatchObject({ home: DEFAULT_FOLDER, homeSource: 'default' });
+    const none = await run(['status', '--home', ''], {}, { userHome: '' });
     expect(none.json?.homeSource).toBeNull();
     expect(String(none.json?.homeError)).toContain('--home');
-    expect(String(none.json?.homeError)).toContain('CLAUDE_PLUGIN_DATA');
   });
 
   it('ignores a variable that was not replaced, and says so', async () => {
     for (const value of ['${CLAUDE_PLUGIN_DATA}', '$CLAUDE_PLUGIN_DATA', '%CLAUDE_PLUGIN_DATA%']) {
-      const result = await run(['status', '--home', value], { CLAUDE_PLUGIN_DATA: folderC });
-      expect(result.json, value).toMatchObject({ home: path.resolve(folderC), homeSource: 'CLAUDE_PLUGIN_DATA' });
+      const result = await run(['status', '--home', value]);
+      expect(result.json, value).toMatchObject({ home: DEFAULT_FOLDER, homeSource: 'default' });
       expect((result.json?.notes as string[]).join(' '), value).toContain('not replaced');
     }
-    const only = await run(['status', '--home', '${CLAUDE_PLUGIN_DATA}']);
-    expect(only.json?.homeSource).toBeNull();
-    expect(only.code).toBe(EXIT.OK);
   });
 
   it('uses --home for the install plan and refuses a real install without any folder', async () => {
@@ -179,7 +181,11 @@ describe('--home and the environment', () => {
     expect(linux.code).toBe(EXIT.OK);
     expect(linux.out).toContain('not supported here');
     expect(linux.out).not.toContain('ot-beat-home-a');
-    const refused = await run(['install', '--model', 'final', '--yes'], {}, { platform: 'win32', arch: 'x64' });
+    const refused = await run(
+      ['install', '--model', 'final', '--yes'],
+      {},
+      { platform: 'win32', arch: 'x64', userHome: '' },
+    );
     expect(refused.code).not.toBe(EXIT.OK);
     expect((refused.json?.error as Json).code).toBe('NO_HOME');
   });
@@ -347,20 +353,35 @@ describe('timing-plan on the command line', () => {
   });
 });
 
+describe('the script started as a program', () => {
+  it('runs through a linked folder, as package managers and skill installers make them', () => {
+    // The check for "started as a program" used to compare the path as typed with the real path, so a start through a
+    // link printed nothing and exited 0.
+    const dir = tempDir();
+    const link = path.join(dir, 'linked-skill');
+    fs.symlinkSync(path.join(REPO, 'plugins', 'opentune', 'skills', 'opentune-beat-grid'), link, 'junction');
+    const result = spawnSync(process.execPath, [path.join(link, 'scripts', 'beat-grid.mjs'), 'status', '--home', dir], {
+      encoding: 'utf8',
+    });
+    expect(result.status).toBe(EXIT.OK);
+    expect(JSON.parse(result.stdout)).toMatchObject({ tool: 'beat-grid', command: 'status', home: dir });
+  });
+});
+
 describe('SKILL.md', () => {
-  const skillFile = path.join(REPO, 'plugins', 'opentune', 'skills', 'beat-grid', 'SKILL.md');
+  const skillFile = path.join(REPO, 'plugins', 'opentune', 'skills', 'opentune-beat-grid', 'SKILL.md');
   const text = fs.readFileSync(skillFile, 'utf8').replace(/\r\n/g, '\n');
-  const HOME = '--home "${CLAUDE_PLUGIN_DATA}"';
+  const SCRIPT = 'node "SKILL_DIR/scripts/beat-grid.mjs"';
 
   /** Each place where the script is called, up to the closing backtick or the end of the line. */
   function commandLines(): string[] {
     const found: string[] = [];
     for (const line of text.split('\n')) {
-      let from = line.indexOf('node "${CLAUDE_SKILL_DIR}/scripts/beat-grid.mjs"');
+      let from = line.indexOf(SCRIPT);
       while (from >= 0) {
         const tick = line.indexOf('`', from);
         found.push(line.slice(from, tick < 0 ? undefined : tick));
-        from = line.indexOf('node "${CLAUDE_SKILL_DIR}/scripts/beat-grid.mjs"', from + 1);
+        from = line.indexOf(SCRIPT, from + 1);
       }
     }
     return found;
@@ -368,7 +389,7 @@ describe('SKILL.md', () => {
 
   /** The arguments after the script name, split like a shell would (double quotes only). */
   function argvOf(command: string): string[] {
-    const rest = command.replace('node "${CLAUDE_SKILL_DIR}/scripts/beat-grid.mjs"', '').trim();
+    const rest = command.replace(SCRIPT, '').trim();
     const tokens: string[] = [];
     for (const match of rest.matchAll(/"([^"]*)"|(\S+)/g)) tokens.push(match[1] ?? match[2] ?? '');
     return tokens;
@@ -377,10 +398,16 @@ describe('SKILL.md', () => {
   // That the skill declares no allowed-tools (so the user is asked to approve its commands as usual) is checked for
   // every skill in skills.test.ts.
 
-  it('gives --home on every command it shows', () => {
+  it('shows commands that work in every client and shell', () => {
+    // Only Claude Code replaces ${CLAUDE_...}; other clients hand the text to the model, and PowerShell and cmd do not
+    // know $VAR. So no command names a variable or a data folder, and the two names to replace are explained.
     const commands = commandLines();
     expect(commands.length).toBeGreaterThanOrEqual(7);
-    for (const command of commands) expect(command, command).toContain(HOME);
+    for (const command of commands) expect(command, command).not.toMatch(/[$%]|--home/);
+    expect(text).not.toMatch(/CLAUDE_|\$TEMP|Git Bash/);
+    expect([...text.matchAll(/beat-grid\.mjs/g)].length).toBe(commands.length);
+    expect(text).toContain('- `SKILL_DIR`: the folder that contains this `SKILL.md`');
+    expect(text).toContain('- `WORK_DIR`: ');
     // And the commands are all there: status, install (plan and --yes), analyze, timing-plan, align.
     const names = commands.map((command) => argvOf(command)[0]);
     for (const name of ['status', 'install', 'analyze', 'timing-plan', 'align']) expect(names).toContain(name);
@@ -390,8 +417,7 @@ describe('SKILL.md', () => {
     const real = commandLines().filter((command) => COMMANDS.includes(argvOf(command)[0] ?? ''));
     expect(real.length).toBeGreaterThanOrEqual(5);
     for (const command of real) {
-      const argv = argvOf(command).map((token) => (token === '${CLAUDE_PLUGIN_DATA}' ? os.tmpdir() : token));
-      expect(() => parseArgs(argv), command).not.toThrow();
+      expect(() => parseArgs(argvOf(command)), command).not.toThrow();
     }
   });
 
@@ -436,8 +462,9 @@ describe('SKILL.md', () => {
   });
 
   it('tells where the data folder comes from', () => {
-    expect(text).toMatch(/--home.*OPENTUNE_BEATS_HOME.*CLAUDE_PLUGIN_DATA/s);
-    expect(text).toContain('homeSource');
+    expect(text).toMatch(/`status` shows it \(`home`\)/);
+    expect(text).toMatch(/Never make up a folder/);
+    expect(text).toMatch(/--home.*OPENTUNE_BEATS_HOME/s);
     expect(text).toContain('--help');
   });
 
@@ -485,7 +512,9 @@ describe('SKILL.md', () => {
     // The rule is stated once, with the reason and the way out for a path the user typed.
     expect(text).toMatch(/Keep paths out of the command line/);
     expect(text).toMatch(/file-writing tool/);
-    expect(text).toMatch(/in single quotes/);
+    // Single quotes are no way out: cmd passes them on as part of the path.
+    expect(text).toMatch(/Put a path that the user typed in the file as well/);
+    expect(text).not.toMatch(/in single quotes/);
   });
 
   it('gives the grid offset of step 2 as a placeholder, and says not to guess it', () => {
@@ -547,11 +576,12 @@ describe('an analyzer that is already installed', () => {
       .map((entry) => path.join(entry.parentPath, entry.name))
       .sort();
 
-  async function onWindows(argv: string[], fetched: string[] = []) {
+  async function onWindows(argv: string[], fetched: string[] = [], userHome = NO_USER) {
     let out = '';
     let err = '';
     const code = await main(argv, {
       env: {},
+      userHome,
       manifest,
       platform: 'win32',
       arch: 'x64',
@@ -667,7 +697,7 @@ describe('an analyzer that is already installed', () => {
     expect(unused.json?.installed).toBe(false);
     expect((unused.json?.notes as string[]).join(' ')).toContain('not published yet');
     // A missing data folder keeps the note too: there is no installation to use.
-    const nowhere = await onWindows(['status']);
+    const nowhere = await onWindows(['status'], [], '');
     expect((nowhere.json?.notes as string[]).join(' ')).toContain('not published yet');
   });
 });

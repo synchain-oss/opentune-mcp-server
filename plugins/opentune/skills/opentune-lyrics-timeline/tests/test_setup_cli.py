@@ -19,10 +19,35 @@ SETUP = os.path.join(SCRIPTS, "setup.py")
 CLI = os.path.join(SCRIPTS, "lyrics_timeline.py")
 
 
-def _env(**extra: str) -> dict[str, str]:
-    env = {k: v for k, v in os.environ.items() if k not in ("CLAUDE_PLUGIN_DATA", "OPENTUNE_LYRICS_HOME")}
-    env.update(extra)
+HOME_VARIABLES = ("CLAUDE_PLUGIN_DATA", "CLAUDE_CONFIG_DIR", "OPENTUNE_LYRICS_HOME", "OPENTUNE_LYRICS_IN_VENV")
+NO_USER = os.path.join(os.path.dirname(os.path.abspath(__file__)), "no-such-user")  # so that no run reads the real one
+
+
+def _env(user: str = NO_USER, **extra: str) -> dict[str, str]:
+    env = {k: v for k, v in os.environ.items() if k not in HOME_VARIABLES}
+    env.update({"HOME": str(user), "USERPROFILE": str(user), **extra})
     return env
+
+
+@pytest.fixture
+def user(monkeypatch, tmp_path):
+    """A made-up user folder, for the tests that call data_home in this process."""
+    for name in HOME_VARIABLES:
+        monkeypatch.delenv(name, raising=False)
+    folder = tmp_path / "user"
+    folder.mkdir()
+    monkeypatch.setenv("HOME", str(folder))
+    monkeypatch.setenv("USERPROFILE", str(folder))
+    return folder
+
+
+def _fake_venv(home) -> str:
+    """The file that marks an installed environment; it is not a working Python."""
+    python = lhome.venv_python(str(home))
+    os.makedirs(os.path.dirname(python))
+    with open(python, "w", encoding="utf-8") as f:
+        f.write("")
+    return str(home)
 
 
 def _run(script: str, *args: str, env: dict[str, str]) -> subprocess.CompletedProcess[str]:
@@ -52,20 +77,142 @@ def test_nothing_happens_without_yes(tmp_path):
     assert r.returncode == 2 and not home.exists()
 
 
-def test_missing_home_is_an_error(tmp_path):
-    r = _run(SETUP, "--plan", env=_env())
-    assert r.returncode == 2 and "OPENTUNE_LYRICS_HOME" in r.stderr
+def test_plan_works_without_any_setting_and_names_the_default_folder(tmp_path):
+    r = _run(SETUP, "--plan", env=_env(user=str(tmp_path)))
+    assert r.returncode == 0, r.stderr
+    assert os.path.join(str(tmp_path), ".opentune-mcp", "lyrics-timeline") in r.stdout
+    assert "Installed      : no" in r.stdout and "Run again with --yes" in r.stdout
+    assert os.listdir(tmp_path) == []
 
 
-def test_plugin_data_wins_over_lyrics_home(monkeypatch, tmp_path):
-    monkeypatch.setenv("CLAUDE_PLUGIN_DATA", str(tmp_path / "a"))
+def test_home_option_wins_over_the_variable_and_the_default(user, monkeypatch, tmp_path):
+    default = os.path.join(str(user), ".opentune-mcp", "lyrics-timeline")
+    assert lhome.data_home() == default
     monkeypatch.setenv("OPENTUNE_LYRICS_HOME", str(tmp_path / "b"))
-    assert lhome.data_home() == str(tmp_path / "a")
-    monkeypatch.delenv("CLAUDE_PLUGIN_DATA")
     assert lhome.data_home() == str(tmp_path / "b")
-    monkeypatch.delenv("OPENTUNE_LYRICS_HOME")
-    with pytest.raises(lhome.HomeError):
+    assert lhome.data_home(str(tmp_path / "a")) == str(tmp_path / "a")
+    for unusable in ("", "  ", "${CLAUDE_PLUGIN_DATA}", "$CLAUDE_PLUGIN_DATA", "%CLAUDE_PLUGIN_DATA%"):
+        assert lhome.data_home(unusable) == str(tmp_path / "b")
+    monkeypatch.setenv("OPENTUNE_LYRICS_HOME", "${OPENTUNE_LYRICS_HOME}")
+    assert lhome.data_home() == default
+    assert os.listdir(user) == []
+
+
+def test_unknown_user_folder_is_an_error_that_names_the_option(user, monkeypatch):
+    monkeypatch.setattr(lhome.os.path, "expanduser", lambda path: path)
+    with pytest.raises(lhome.HomeError, match="--home"):
         lhome.data_home()
+
+
+def test_an_install_of_an_earlier_version_is_found(user, monkeypatch, tmp_path):
+    data = user / ".claude" / "plugins" / "data"
+    earlier = _fake_venv(data / "opentune-synchain-opentune")
+    assert lhome.data_home() == earlier
+    configured = _fake_venv(tmp_path / "config" / "plugins" / "data" / "opentune-inline")
+    monkeypatch.setenv("CLAUDE_CONFIG_DIR", str(tmp_path / "config"))
+    assert lhome.data_home() == configured
+    given = _fake_venv(tmp_path / "opentune-given")
+    monkeypatch.setenv("CLAUDE_PLUGIN_DATA", given)
+    assert lhome.data_home() == given
+    # An environment in the default folder wins over all of them.
+    default = _fake_venv(user / ".opentune-mcp" / "lyrics-timeline")
+    assert lhome.data_home() == default
+
+
+def test_the_data_folder_of_another_plugin_is_never_used(user, monkeypatch):
+    # Hooks of other plugins export their own CLAUDE_PLUGIN_DATA; the models once went into such a folder.
+    default = os.path.join(str(user), ".opentune-mcp", "lyrics-timeline")
+    data = user / ".claude" / "plugins" / "data"
+    for name in ("codex-openai-codex", "opentunes-other"):
+        monkeypatch.setenv("CLAUDE_PLUGIN_DATA", _fake_venv(data / name))
+        assert lhome.data_home() == default
+    # Nor a folder of this plugin that holds no environment.
+    (data / "opentune-inline").mkdir()
+    monkeypatch.setenv("CLAUDE_PLUGIN_DATA", str(data / "opentune-inline"))
+    assert lhome.data_home() == default
+
+
+def test_plan_says_when_everything_is_installed(tmp_path):
+    home = tmp_path / "h"
+    _fake_venv(home)
+    plan = ("--plan", "--size", "0.6B", "--torch", "cpu", "--home", str(home))
+    assert "Installed      : no" in _run(SETUP, *plan, env=_env()).stdout  # an unfinished install
+    for repo in (lhome.ASR_REPOS["0.6B"], lhome.ALIGNER_REPO):
+        os.makedirs(lhome.model_dir(repo, str(home)))
+    with open(os.path.join(lhome.models_dir(str(home)), "selected.json"), "w", encoding="utf-8") as f:
+        json.dump({"asr": "0.6B"}, f)
+    r = _run(SETUP, *plan, env=_env())
+    assert "Installed      : yes, with Qwen3-ASR 0.6B. No install and no question is needed" in r.stdout
+    assert "Run again with --yes" not in r.stdout and "CHANGE" not in r.stdout
+    assert "run it only when the user agrees" in r.stdout
+
+
+def test_plan_for_another_size_than_the_installed_one_asks_for_consent(tmp_path):
+    # --plan picks 1.7B by itself on a computer with an NVIDIA GPU, also when 0.6B is the size that is installed.
+    home = tmp_path / "h"
+    _fake_venv(home)
+    for repo in (lhome.ASR_REPOS["0.6B"], lhome.ALIGNER_REPO):
+        os.makedirs(lhome.model_dir(repo, str(home)))
+    with open(os.path.join(lhome.models_dir(str(home)), "selected.json"), "w", encoding="utf-8") as f:
+        json.dump({"asr": "0.6B"}, f)
+    r = _run(SETUP, "--plan", "--size", "1.7B", "--torch", "cuda", "--home", str(home), env=_env())
+    assert "yes, with Qwen3-ASR 0.6B" in r.stdout
+    assert "would CHANGE it to 1.7B" in r.stdout and "tell the user the size and ask first" in r.stdout
+
+
+def test_a_quoted_tilde_means_the_user_folder(user, monkeypatch):
+    want = os.path.join(str(user), "data", "lyrics")
+    assert lhome.data_home("~/data/lyrics") == want
+    monkeypatch.setenv("OPENTUNE_LYRICS_HOME", "~/data/lyrics")
+    assert lhome.data_home() == want
+    assert lhome.data_home("~x").endswith("~x")  # a folder with such a name, not another user
+
+
+def test_plan_advises_an_ascii_folder(tmp_path):
+    # The output is UTF-8 on every console, so the folder is printed as it is (a user name may be Chinese).
+    r = _run(SETUP, "--plan", "--torch", "cpu", "--home", str(tmp_path / "\u97f3\u4e50"), env=_env())
+    assert r.returncode == 0, r.stderr
+    assert "\u97f3\u4e50" in r.stdout and "ASCII" in r.stdout
+    assert "ASCII" not in _run(SETUP, "--plan", "--torch", "cpu", "--home", "/opentune-lyrics", env=_env()).stdout
+
+
+def _call(monkeypatch, *argv: str):
+    """run_in_venv with the start of the other Python recorded instead of done."""
+    calls = []
+
+    def call(command, env):
+        calls.append((command, env))
+        return 7
+
+    monkeypatch.setattr(lhome.subprocess, "call", call)
+    return lhome.run_in_venv("/skill/scripts/lyrics_timeline.py", list(argv)), calls
+
+
+def test_the_script_switches_to_the_installed_python_once(user, monkeypatch, tmp_path):
+    home = _fake_venv(tmp_path / "h")
+    code, calls = _call(monkeypatch, "a.wav", "--home", home, "--out", "o.json")
+    assert code == 7 and len(calls) == 1
+    command, env = calls[0]
+    assert command == [
+        lhome.venv_python(home), "-I", "/skill/scripts/lyrics_timeline.py", "a.wav", "--home", home, "--out", "o.json"
+    ]
+    # The started run carries the mark, and with it goes on by itself.
+    assert env[lhome.IN_VENV_ENV] == "1"
+    monkeypatch.setenv(lhome.IN_VENV_ENV, "1")
+    assert _call(monkeypatch, "a.wav", "--home", home) == (None, [])
+    monkeypatch.delenv(lhome.IN_VENV_ENV)
+    assert _call(monkeypatch, "a.wav", "--home", home, "--backend", "fake") == (None, [])
+
+
+def test_without_an_install_the_script_names_setup_and_consent(user, monkeypatch, capsys):
+    # A Python that has the recogniser needs no environment; numpy alone, which many have, is not enough.
+    monkeypatch.setattr(lhome.importlib.util, "find_spec", lambda name: object())
+    assert _call(monkeypatch, "a.wav") == (None, [])
+    monkeypatch.setattr(lhome.importlib.util, "find_spec", lambda name: object() if name == "numpy" else None)
+    code, calls = _call(monkeypatch, "a.wav")
+    assert code == 3 and calls == []
+    err = capsys.readouterr().err
+    assert "setup.py" in err and "--plan" in err and "consent" in err
 
 
 def test_model_choice_and_checksum(tmp_path):

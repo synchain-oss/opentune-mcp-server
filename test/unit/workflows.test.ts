@@ -499,7 +499,7 @@ describe('the two PR-Agent stubs', () => {
     for (const path of [
       'package-lock.json',
       'scripts/mcpb-tool/package-lock.json',
-      'plugins/opentune/skills/lyrics-timeline/requirements-test.lock',
+      'plugins/opentune/skills/opentune-lyrics-timeline/requirements-test.lock',
       'docs/reference.md',
     ])
       expect(hidden(path), path).toBe(true);

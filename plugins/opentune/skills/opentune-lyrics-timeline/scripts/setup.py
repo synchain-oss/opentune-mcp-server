@@ -4,8 +4,9 @@
     python setup.py --plan        print what would be installed and downloaded; changes nothing
     python setup.py --yes         do it (create the venv, install packages, download the models)
 
-The venv and the models go under CLAUDE_PLUGIN_DATA, or under OPENTUNE_LYRICS_HOME when that is
-not set. Nothing outside that folder is touched: no PATH, no registry, no system packages.
+The venv and the models go into one data folder: --home, else OPENTUNE_LYRICS_HOME, else
+.opentune-mcp/lyrics-timeline in the user's home folder. Nothing outside that folder is touched: no PATH,
+no registry, no system packages.
 """
 
 from __future__ import annotations
@@ -239,8 +240,16 @@ def build_plan(size: str, mirror: str, torch: dict[str, Any], home: str) -> dict
     if not problems:  # a platform that nothing supports needs no second reason
         problems += torch_wheel_problems(torch["index"], plat, machine)
     problems += torch["problems"]
+    advice = list(torch["advice"])
+    if not home.isascii():
+        advice.append(
+            "The folder has characters outside ASCII. If the install or a run fails there, choose a short folder "
+            "with ASCII characters only (for example C:/OpenTuneLyrics) with --home, the same one for every command."
+        )
     return {
         "home": home,
+        "installed": lhome.installed(home),
+        "installed_size": lhome.selected_size(home) if lhome.installed(home) else None,
         "venv": os.path.join(home, "venv"),
         "models_dir": lhome.models_dir(home),
         "asr_size": size,
@@ -261,7 +270,7 @@ def build_plan(size: str, mirror: str, torch: dict[str, Any], home: str) -> dict
         },
         "total_approx_bytes": total,
         "mirror": mirror,
-        "advice": torch["advice"],
+        "advice": advice,
         "problems": problems,
     }
 
@@ -273,6 +282,17 @@ def print_plan(plan: dict[str, Any]) -> None:
         for p in plan["problems"]:
             print(f"    - {p}")
     print(f"  Folder         : {plan['home']}")
+    if plan.get("installed"):
+        have = plan["installed_size"]
+        print(f"  Installed      : yes, with Qwen3-ASR {have}. No install and no question is needed; run lyrics_timeline.py now.")
+        if have == plan["asr_size"]:
+            print("                   The sizes below are for a new install. --yes can still download (new packages, another")
+            print("                   PyTorch build), so run it only when the user agrees to that.")
+        else:
+            print(f"                   The plan below would CHANGE it to {plan['asr_size']} and download the sizes below. Do that only")
+            print("                   when the user wants it: tell the user the size and ask first.")
+    else:
+        print("  Installed      : no")
     print(f"  Python venv    : {plan['venv']}")
     print(f"  Models         : {plan['models_dir']}  (Qwen3-ASR {plan['asr_size']} + forced aligner)")
     for m in plan["models"]:
@@ -294,7 +314,7 @@ def print_plan(plan: dict[str, Any]) -> None:
     if plan.get("problems"):
         print("Nothing can be installed with these settings (see NOT SUPPORTED HERE above).")
     else:
-        print("Run again with --yes to do it.")
+        print("Already installed; nothing to do." if plan.get("installed") else "Run again with --yes to do it.")
 
 
 # --- downloading -------------------------------------------------------------------------------
@@ -477,12 +497,13 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--size", choices=["auto", "0.6B", "1.7B"], default="auto", help="ASR model size")
     ap.add_argument("--mirror", choices=MIRRORS, default="hf", help="model host (hf honours HF_ENDPOINT)")
     ap.add_argument("--torch", choices=["auto", "cpu", "cuda"], default="auto", help="PyTorch build")
+    ap.add_argument("--home", metavar="FOLDER", help=lhome.HOME_HELP)
     args = ap.parse_args(argv)
     if not args.plan and not args.yes:
         print("Refusing to do anything without --yes. Use --plan to see what would happen.", file=sys.stderr)
         return 2
     try:
-        home = lhome.data_home()
+        home = lhome.data_home(args.home)
     except lhome.HomeError as exc:
         print(f"error: {exc}", file=sys.stderr)
         return 2
@@ -506,9 +527,10 @@ def main(argv: list[str] | None = None) -> int:
         download_repo(repo, args.mirror, home)
     with open(os.path.join(lhome.models_dir(home), "selected.json"), "w", encoding="utf-8") as fh:
         json.dump({"asr": size}, fh)
-    print("Setup finished. Run scripts/lyrics_timeline.py with the venv python:", lhome.venv_python(home))
+    print("Setup finished. Run scripts/lyrics_timeline.py; it uses the installed Python by itself.")
     return 0
 
 
 if __name__ == "__main__":
+    lhome.utf8_output()
     sys.exit(main())

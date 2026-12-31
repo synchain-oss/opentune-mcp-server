@@ -122,7 +122,10 @@ describe('buildAssets', () => {
   async function prepared(version = '1.4.0') {
     tree = await pluginTree({
       version,
-      skills: { 'tuning-workflow': goodSkill('tuning-workflow'), 'check-results': goodSkill('check-results') },
+      skills: {
+        'opentune-tuning-workflow': goodSkill('opentune-tuning-workflow'),
+        'opentune-check-results': goodSkill('opentune-check-results'),
+      },
     });
     const out = path.join(tree.root, 'assets');
     await fs.mkdir(out);

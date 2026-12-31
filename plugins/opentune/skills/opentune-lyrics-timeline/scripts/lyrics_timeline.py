@@ -15,6 +15,13 @@ import sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
 from lytl import home as lhome  # noqa: E402
+
+if __name__ == "__main__":  # before the imports below, which need the installed packages
+    lhome.utf8_output()
+    _code = lhome.run_in_venv(os.path.abspath(__file__), sys.argv[1:])
+    if _code is not None:
+        sys.exit(_code)
+
 from lytl.audio import TARGET_SR, load_audio, resample  # noqa: E402
 from lytl.langs import UnsupportedLanguage, precheck  # noqa: E402
 from lytl.pipeline import TrackInput, build_multitrack, build_timeline  # noqa: E402
@@ -101,10 +108,10 @@ def _track_labels(values: list[str] | None, audio: list[str]) -> list[str | None
     return labels
 
 
-def _qwen_backends(size: str, device: str | None):
+def _qwen_backends(size: str, device: str | None, home_option: str | None = None):
     from lytl.backends import QwenAligner, QwenAsr
 
-    home = lhome.data_home()
+    home = lhome.data_home(home_option)
     if size == "auto":
         size = lhome.selected_size(home) or ("1.7B" if lhome.has_nvidia_gpu() else "0.6B")
     asr_dir = lhome.model_dir(lhome.ASR_REPOS[size], home)
@@ -149,6 +156,7 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--model-size", choices=["auto", "0.6B", "1.7B"], default="auto")
     ap.add_argument("--device", help="torch device, for example cpu or cuda:0 (default: automatic)")
     ap.add_argument("--snap-window", type=float, default=DEFAULT_SNAP_WINDOW, help="seconds either side of a token start")
+    ap.add_argument("--home", metavar="FOLDER", help=lhome.HOME_HELP)
     args = ap.parse_args(argv)
 
     if args.notes and len(args.audio) > 1:
@@ -170,7 +178,7 @@ def main(argv: list[str] | None = None) -> int:
             ap.error("--backend fake needs --fake-truth")
         asr, aligner = _fake_backends(args.fake_truth, len(inputs))
     else:
-        asr, aligner = _qwen_backends(args.model_size, args.device)  # loaded once for every track
+        asr, aligner = _qwen_backends(args.model_size, args.device, args.home)  # loaded once for every track
     info = {"asr": asr.name, "aligner": aligner.name}
     try:
         if len(inputs) == 1:

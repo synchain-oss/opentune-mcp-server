@@ -17,7 +17,7 @@ import { zipStored } from '../../scripts/mcpb.mjs';
 import { pluginSourceFiles } from '../../scripts/plugin.mjs';
 import { UPLOAD_SKILLS } from '../../scripts/skills-zip.mjs';
 import { REPO } from '../support/plugin-tree.js';
-import * as beatGridModule from '../../plugins/opentune/skills/beat-grid/scripts/beat-grid.mjs';
+import * as beatGridModule from '../../plugins/opentune/skills/opentune-beat-grid/scripts/beat-grid.mjs';
 
 type Json = Record<string, unknown>;
 interface ManifestAsset {
@@ -115,7 +115,11 @@ interface BeatGridModule {
   analyze: (options: Json) => AnalyzeResult;
   compareVersions: (a: string, b: string) => number;
   currentInstallation: (home: string, manifest: Manifest, target: string) => { dir: string; executable: string } | null;
-  dataHome: (env: Record<string, string | undefined>, homeOption?: string | null) => { home: string; source: string };
+  dataHome: (
+    env: Record<string, string | undefined>,
+    homeOption?: string | null,
+    userHome?: string,
+  ) => { home: string; source: string };
   detectTarget: (platform?: string, arch?: string) => string | null;
   downloadAsset: (url: string, dest: string, sha: string, what: string, options?: Json) => Promise<string>;
   executableName: (target: string) => string;
@@ -163,7 +167,7 @@ const {
   timingPlan,
 } = beatGridModule as unknown as BeatGridModule;
 
-const SKILL = path.resolve(import.meta.dirname, '../../plugins/opentune/skills/beat-grid');
+const SKILL = path.resolve(import.meta.dirname, '../../plugins/opentune/skills/opentune-beat-grid');
 const MANIFEST_FILE = path.join(SKILL, 'scripts/manifest.json');
 
 const sha256 = (bytes: Buffer | string) => createHash('sha256').update(bytes).digest('hex');
@@ -338,12 +342,12 @@ describe('the shipped manifest', () => {
 
   it('is part of the plugin with its script and manifest, and stays out of the skills zip', async () => {
     const files = await pluginSourceFiles(REPO);
-    expect(files).toContain('skills/beat-grid/SKILL.md');
-    expect(files).toContain('skills/beat-grid/NOTICE');
-    expect(files).toContain('skills/beat-grid/scripts/beat-grid.mjs');
-    expect(files).toContain('skills/beat-grid/scripts/manifest.json');
+    expect(files).toContain('skills/opentune-beat-grid/SKILL.md');
+    expect(files).toContain('skills/opentune-beat-grid/NOTICE');
+    expect(files).toContain('skills/opentune-beat-grid/scripts/beat-grid.mjs');
+    expect(files).toContain('skills/opentune-beat-grid/scripts/manifest.json');
     // The upload zip takes instruction-only skills; this one needs a local script and a download.
-    expect(UPLOAD_SKILLS).not.toContain('beat-grid');
+    expect(UPLOAD_SKILLS).not.toContain('opentune-beat-grid');
   });
 
   it('pins the tool, the release and one asset per platform and model', () => {
@@ -451,25 +455,83 @@ describe('the shipped manifest', () => {
 });
 
 describe('dataHome and detectTarget', () => {
-  it('prefers --home, then OPENTUNE_BEATS_HOME, then CLAUDE_PLUGIN_DATA, and says how to set one', () => {
-    const env = { CLAUDE_PLUGIN_DATA: 'C:/data', OPENTUNE_BEATS_HOME: 'C:/other' };
-    expect(dataHome(env, 'C:/option')).toEqual({ home: path.resolve('C:/option'), source: '--home' });
-    expect(dataHome(env)).toEqual({ home: path.resolve('C:/other'), source: 'OPENTUNE_BEATS_HOME' });
-    expect(dataHome({ CLAUDE_PLUGIN_DATA: 'C:/data' })).toEqual({
-      home: path.resolve('C:/data'),
-      source: 'CLAUDE_PLUGIN_DATA',
+  /** A user folder of its own for each test: the real one is never read. */
+  const userFolder = (): string => {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'ot-beat-user-'));
+    cleanup.push(() => {
+      fs.rmSync(dir, { recursive: true, force: true });
     });
-    expect(() => dataHome({})).toThrow(BeatGridError);
-    expect(() => dataHome({})).toThrow(/--home/);
-    expect(() => dataHome({})).toThrow(/OPENTUNE_BEATS_HOME/);
+    return dir;
+  };
+  /** A folder that looks like a data folder with an installed analyzer. */
+  const withInstall = (...parts: string[]): string => {
+    const dir = path.join(...parts);
+    fs.mkdirSync(path.join(dir, 'bin', 'opentune-beats-0.1.0-win-x64'), { recursive: true });
+    return dir;
+  };
+
+  it('prefers --home, then OPENTUNE_BEATS_HOME, then one default folder that is the same in every client', () => {
+    const user = userFolder();
+    const env = { OPENTUNE_BEATS_HOME: 'C:/other' };
+    expect(dataHome(env, 'C:/option', user)).toEqual({ home: path.resolve('C:/option'), source: '--home' });
+    expect(dataHome(env, null, user)).toEqual({ home: path.resolve('C:/other'), source: 'OPENTUNE_BEATS_HOME' });
+    expect(dataHome({}, null, user)).toEqual({
+      home: path.join(user, '.opentune-mcp', 'beat-grid'),
+      source: 'default',
+    });
+    expect(fs.readdirSync(user)).toEqual([]);
+    // Without any folder of the user there is no default, and the error says how to name one.
+    expect(() => dataHome({}, null, '')).toThrow(BeatGridError);
+    expect(() => dataHome({}, null, '')).toThrow(/--home/);
+  });
+
+  it('keeps using an install in the plugin data folder of Claude Code while the default folder has none', () => {
+    const user = userFolder();
+    const old = withInstall(user, '.claude', 'plugins', 'data', 'opentune-synchain-opentune');
+    expect(dataHome({}, null, user)).toEqual({ home: old, source: 'plugin data folder' });
+    const config = userFolder();
+    const configured = withInstall(config, 'plugins', 'data', 'opentune-inline');
+    expect(dataHome({ CLAUDE_CONFIG_DIR: config }, null, user).home).toBe(configured);
+    const given = withInstall(userFolder(), 'opentune-given');
+    expect(dataHome({ CLAUDE_PLUGIN_DATA: given }, null, user).home).toBe(given);
+    // --home and the variable still win, and so does an install in the default folder.
+    expect(dataHome({}, 'C:/option', user).source).toBe('--home');
+    withInstall(user, '.opentune-mcp', 'beat-grid');
+    expect(dataHome({ CLAUDE_PLUGIN_DATA: given }, null, user).source).toBe('default');
+  });
+
+  it('never uses the data folder of another plugin, or one of this plugin without an install', () => {
+    const user = userFolder();
+    const fallback = { home: path.join(user, '.opentune-mcp', 'beat-grid'), source: 'default' };
+    // Another plugin's CLAUDE_PLUGIN_DATA reaches every shell that plugin's hooks run in.
+    const foreign = withInstall(user, '.claude', 'plugins', 'data', 'codex-openai-codex');
+    expect(dataHome({ CLAUDE_PLUGIN_DATA: foreign }, null, user)).toEqual(fallback);
+    const similar = withInstall(user, '.claude', 'plugins', 'data', 'opentunes-other');
+    expect(dataHome({ CLAUDE_PLUGIN_DATA: similar }, null, user)).toEqual(fallback);
+    const empty = path.join(user, '.claude', 'plugins', 'data', 'opentune-inline');
+    fs.mkdirSync(empty, { recursive: true });
+    expect(dataHome({ CLAUDE_PLUGIN_DATA: empty }, null, user)).toEqual(fallback);
   });
 
   it('treats an empty --home and a variable that was not replaced as not given', () => {
-    const env = { CLAUDE_PLUGIN_DATA: 'C:/data' };
+    const user = userFolder();
+    const env = { OPENTUNE_BEATS_HOME: 'C:/data' };
     for (const unusable of ['', '  ', '${CLAUDE_PLUGIN_DATA}', '$CLAUDE_PLUGIN_DATA', '%CLAUDE_PLUGIN_DATA%', null]) {
-      expect(dataHome(env, unusable)).toEqual({ home: path.resolve('C:/data'), source: 'CLAUDE_PLUGIN_DATA' });
+      expect(dataHome(env, unusable, user)).toEqual({ home: path.resolve('C:/data'), source: 'OPENTUNE_BEATS_HOME' });
+      expect(dataHome({}, unusable, user).source).toBe('default');
+      expect(dataHome({ OPENTUNE_BEATS_HOME: unusable ?? undefined }, null, user).source).toBe('default');
     }
-    expect(() => dataHome({}, '${CLAUDE_PLUGIN_DATA}')).toThrow(/--home is empty or missing/);
+  });
+
+  it('reads a quoted ~ as the home folder of the user', () => {
+    const user = userFolder();
+    const want = path.join(user, 'data', 'beats');
+    expect(dataHome({}, '~/data/beats', user)).toEqual({ home: want, source: '--home' });
+    expect(dataHome({ OPENTUNE_BEATS_HOME: '~/data/beats' }, null, user)).toEqual({
+      home: want,
+      source: 'OPENTUNE_BEATS_HOME',
+    });
+    expect(dataHome({}, '~x', user).home).toBe(path.resolve('~x'));
   });
 
   it('maps only Windows x64 and macOS to a release target', () => {
@@ -1211,10 +1273,10 @@ describe('status', () => {
 
   it('works without a data folder and on an unsupported platform', () => {
     const manifest = loadManifest(MANIFEST_FILE);
-    const noHome = status({ manifest, env: {}, platform: 'win32', arch: 'x64' });
+    const noHome = status({ manifest, env: {}, platform: 'win32', arch: 'x64', userHome: '' });
     expect(noHome.installed).toBe(false);
     expect(noHome.home).toBeNull();
-    expect(noHome.homeError ?? '').toContain('CLAUDE_PLUGIN_DATA');
+    expect(noHome.homeError ?? '').toContain('--home');
     const linux = status({ manifest, env: { OPENTUNE_BEATS_HOME: os.tmpdir() }, platform: 'linux', arch: 'x64' });
     expect(linux.platform).toEqual({ target: null, supported: false });
     expect(linux.download).toBeNull();

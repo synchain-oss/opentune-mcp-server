@@ -30,9 +30,14 @@ import { gunzipSync, inflateRawSync } from 'node:zlib';
 
 export const SCRIPT_DIR = path.dirname(fileURLToPath(import.meta.url));
 export const MANIFEST_FILE = path.join(SCRIPT_DIR, 'manifest.json');
-// The data folder, by priority: --home, then these two variables in this order.
-export const HOME_ENV = Object.freeze(['OPENTUNE_BEATS_HOME', 'CLAUDE_PLUGIN_DATA']);
+// The data folder, by priority: --home, this variable, then a folder of the user's own that is the same in every
+// MCP client (see dataHome).
+export const HOME_ENV = 'OPENTUNE_BEATS_HOME';
 export const HOME_OPTION = '--home';
+export const HOME_DEFAULT = 'default';
+export const HOME_PLUGIN = 'plugin data folder';
+/** The default data folder, below the user's home folder: short, and without spaces. */
+export const DEFAULT_HOME = Object.freeze(['.opentune-mcp', 'beat-grid']);
 export const MODELS = Object.freeze(['final', 'small']);
 export const TARGETS = Object.freeze(['win-x64', 'macos-universal2']);
 export const SUBDIVISIONS = Object.freeze([1, 2, 4]);
@@ -76,16 +81,18 @@ const SHA256_RE = /^[0-9a-f]{64}$/;
 const VERSION_RE = /^\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?$/;
 const INSTALL_DIR_RE = /^opentune-beats-(\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?)-(win-x64|macos-universal2)$/;
 
-const HOME_HELP = `  --home <folder>   The data folder (the analyzer is installed under <folder>/bin). Priority: --home,
-                    then OPENTUNE_BEATS_HOME, then CLAUDE_PLUGIN_DATA. An empty value, or a variable that
-                    was not replaced, counts as not given. Accepted by every command; only status,
-                    install and analyze use it.`;
+const HOME_HELP = `  --home <folder>   The data folder (the analyzer is installed under <folder>/bin). Normally not needed.
+                    Priority: --home, then OPENTUNE_BEATS_HOME, then .opentune-mcp/beat-grid in the user's
+                    home folder (or, while that one is empty, the OpenTune plugin's data folder when an
+                    earlier version installed the analyzer there). An empty value, or a variable that was
+                    not replaced, counts as not given. Accepted by every command; only status, install
+                    and analyze use it.`;
 
 /** The usage text of each command, printed by `<command> --help` and `help <command>` (exit code 0). */
 const COMMAND_HELP = Object.freeze({
   status: `beat-grid status [--home <folder>]
     Whether opentune-beats is installed, its version and folder, the models it has, and where the data
-    folder came from (homeSource: --home, OPENTUNE_BEATS_HOME or CLAUDE_PLUGIN_DATA). JSON.
+    folder came from (homeSource: --home, OPENTUNE_BEATS_HOME, default or plugin data folder). JSON.
 
 ${HOME_HELP}
 `,
@@ -151,7 +158,8 @@ Commands (beat-grid <command> --help prints the usage of one):
   align         Check whether a vocal file and a backing file start together.
 
 Exit codes: 0 success, 2 usage or unreadable input, 3 not installed, 4 install failure,
-5 the analyzer reported an error. Data folder: --home, else OPENTUNE_BEATS_HOME, else CLAUDE_PLUGIN_DATA.
+5 the analyzer reported an error. Data folder: --home, else OPENTUNE_BEATS_HOME, else the default folder
+(.opentune-mcp/beat-grid in the user's home folder).
 `;
 
 export class BeatGridError extends Error {
@@ -280,26 +288,64 @@ export function unusableHomeOption(value) {
   return text === '' || /^\$\{?[A-Za-z_][A-Za-z0-9_]*\}?$/.test(text) || /^%[A-Za-z_][A-Za-z0-9_]*%$/.test(text);
 }
 
-/**
- * The data folder and where it came from. Priority: the --home option, then OPENTUNE_BEATS_HOME, then
- * CLAUDE_PLUGIN_DATA. An empty --home, or one that is still an unreplaced variable such as
- * ${CLAUDE_PLUGIN_DATA} (the skill text is only filled in when it runs as part of the plugin), counts as
- * not given. An error when no folder is given at all.
- */
-export function dataHome(env = process.env, homeOption = null) {
-  if (!unusableHomeOption(homeOption)) return { home: path.resolve(homeOption.trim()), source: HOME_OPTION };
-  for (const name of HOME_ENV) {
-    const value = (env[name] ?? '').trim();
-    if (value !== '') return { home: path.resolve(value), source: name };
+/** The absolute path of a given folder. A quoted `~/` reaches the script as it is, so it is expanded here. */
+function givenFolder(value, userHome) {
+  const text = value.trim();
+  return path.resolve(userHome !== '' && /^~(?:[/\\]|$)/.test(text) ? path.join(userHome, text.slice(1)) : text);
+}
+
+/** Whether this data folder holds an installed analyzer (of any version). */
+function hasInstall(home) {
+  try {
+    return fs.readdirSync(binDir(home)).some((name) => INSTALL_DIR_RE.test(name));
+  } catch {
+    return false;
   }
-  throw new BeatGridError(
-    'NO_HOME',
-    'No data folder is given: --home is empty or missing, and neither OPENTUNE_BEATS_HOME nor CLAUDE_PLUGIN_DATA is set. ' +
-      'When the skill runs as part of the plugin, pass --home with the plugin data folder (CLAUDE_PLUGIN_DATA). ' +
-      'Otherwise choose a short folder with ASCII characters only (for example C:/OpenTuneBeats) and pass it as --home ' +
-      '(or set OPENTUNE_BEATS_HOME to it), the same one for install and for every run.',
-    EXIT.NOT_INSTALLED,
-  );
+}
+
+/**
+ * The data folders that earlier versions of this skill used inside Claude Code: the plugin's own one. The variable
+ * CLAUDE_PLUGIN_DATA counts only when it names a folder of this plugin, because a shell can carry the value of
+ * another plugin.
+ */
+function pluginDataFolders(env, userHome) {
+  const own = (name) => /^opentune(?:-|$)/i.test(name);
+  const given = (env.CLAUDE_PLUGIN_DATA ?? '').trim();
+  const folders = given !== '' && own(path.basename(path.resolve(given))) ? [path.resolve(given)] : [];
+  const config = (env.CLAUDE_CONFIG_DIR ?? '').trim();
+  const base = path.join(config === '' ? path.join(userHome, '.claude') : path.resolve(config), 'plugins', 'data');
+  try {
+    for (const name of fs.readdirSync(base).sort()) if (own(name)) folders.push(path.join(base, name));
+  } catch {
+    // No such folder: Claude Code is not used here.
+  }
+  return folders;
+}
+
+/**
+ * The data folder and where it came from. Priority: the --home option, then OPENTUNE_BEATS_HOME, then the default
+ * folder below the user's home folder, which every MCP client shares. While the default folder holds no analyzer,
+ * a plugin data folder that does hold one is used, so an install made by an earlier version keeps working. An empty
+ * value, or one that is still an unreplaced variable, counts as not given.
+ */
+export function dataHome(env = process.env, homeOption = null, userHome = os.homedir()) {
+  if (!unusableHomeOption(homeOption)) return { home: givenFolder(homeOption, userHome), source: HOME_OPTION };
+  const value = env[HOME_ENV];
+  if (!unusableHomeOption(value)) return { home: givenFolder(value, userHome), source: HOME_ENV };
+  if (userHome === '')
+    throw new BeatGridError(
+      'NO_HOME',
+      'The home folder of the user is not known, so there is no default data folder. Choose a short folder with ' +
+        'ASCII characters only (for example C:/OpenTuneBeats) and pass it as --home, the same one for install and ' +
+        'for every run.',
+      EXIT.NOT_INSTALLED,
+    );
+  const home = path.join(userHome, ...DEFAULT_HOME);
+  if (!hasInstall(home)) {
+    const earlier = pluginDataFolders(env, userHome).find(hasInstall);
+    if (earlier !== undefined) return { home: earlier, source: HOME_PLUGIN };
+  }
+  return { home, source: HOME_DEFAULT };
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -326,10 +372,7 @@ export function installPlan({ manifest, target = detectTarget(), model = 'final'
       problems.push(`the manifest has no asset for ${target}`);
     }
     if (!MODELS.includes(model)) problems.push(`--model must be final or small (found ${String(model)})`);
-    if (home === null)
-      problems.push(
-        'there is no data folder for the analyzer: set CLAUDE_PLUGIN_DATA (the plugin does this) or OPENTUNE_BEATS_HOME',
-      );
+    if (home === null) problems.push('there is no data folder for the analyzer: choose one and pass it as --home');
     if (safe.released !== true) {
       problems.push(
         `the ${String(safe.releaseTag)} release of ${String(safe.repository)} is not published yet, and its ` +
@@ -397,7 +440,7 @@ export function formatPlan(plan) {
   lines.push(`  Tool      : ${plan.tool} ${plan.version}`);
   lines.push(`  Licence   : ${plan.license}. ${plan.licenseNote ?? ''}`.trimEnd());
   lines.push(`  Platform  : ${plan.target ?? 'not supported here'}`);
-  lines.push(`  Folder    : ${plan.dir ?? '(no data folder; set CLAUDE_PLUGIN_DATA or OPENTUNE_BEATS_HOME)'}`);
+  lines.push(`  Folder    : ${plan.dir ?? '(no data folder; choose one and pass it as --home)'}`);
   lines.push(
     `  Model     : ${plan.model} (use --model ${plan.otherModel.name} for ${humanBytes(plan.otherModel.totalBytes)})`,
   );
@@ -1096,6 +1139,7 @@ export function status({
   platform = process.platform,
   arch = process.arch,
   homeOption = null,
+  userHome = os.homedir(),
 } = {}) {
   const target = detectTarget(platform, arch);
   const base = {
@@ -1138,7 +1182,7 @@ export function status({
       `--home was given as ${JSON.stringify(homeOption)}, which is a variable that was not replaced; it was ignored`,
     );
   try {
-    homeInfo = dataHome(env, homeOption);
+    homeInfo = dataHome(env, homeOption, userHome);
   } catch (error) {
     if (error instanceof BeatGridError) {
       base.homeError = error.detail;
@@ -2474,6 +2518,7 @@ export async function main(
     selfCheck,
     manifest = null,
     fetchImpl = globalThis.fetch,
+    userHome = os.homedir(),
   } = {},
 ) {
   // The manifest and the fetcher are injectable so a test can drive a whole command without
@@ -2487,7 +2532,7 @@ export async function main(
       return EXIT.OK;
     }
     if (parsed.command === 'status') {
-      writeJson(out, status({ manifest: currentManifest(), env, platform, arch, homeOption }));
+      writeJson(out, status({ manifest: currentManifest(), env, platform, arch, homeOption, userHome }));
       return EXIT.OK;
     }
     if (parsed.command === 'install') {
@@ -2497,7 +2542,7 @@ export async function main(
       const target = detectTarget(platform, arch);
       let home = null;
       try {
-        home = dataHome(env, homeOption).home;
+        home = dataHome(env, homeOption, userHome).home;
       } catch {
         home = null;
       }
@@ -2523,7 +2568,7 @@ export async function main(
         });
         return EXIT.OK;
       }
-      const resolved = dataHome(env, homeOption);
+      const resolved = dataHome(env, homeOption, userHome);
       if (plan.problems.length > 0)
         throw new BeatGridError('INSTALL_REFUSED', plan.problems.join('; '), EXIT.INSTALL_FAILED);
       const result = await install({
@@ -2548,7 +2593,7 @@ export async function main(
           : parseIntegerOption(parsed.options, 'min-segment-beats', { min: 1 });
       const result = analyze({
         manifest: loadedManifest,
-        home: dataHome(env, homeOption).home,
+        home: dataHome(env, homeOption, userHome).home,
         target: detectTarget(platform, arch),
         input: parsed.positionals[0] ?? pathsFromFile(parsed, cwd).input,
         model,
@@ -2644,7 +2689,24 @@ export async function main(
   }
 }
 
-const isMain = process.argv[1] !== undefined && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url);
+/**
+ * Whether this file is the program that node was started with. The real paths are compared: a skill is often installed
+ * through a link (pnpm, shared skill folders), where node gives the module its real path and argv keeps the link; a
+ * plain comparison would then do nothing and still exit with 0.
+ */
+export function isMainModule(entry, self = fileURLToPath(import.meta.url)) {
+  if (entry === undefined) return false;
+  const real = (file) => {
+    try {
+      return fs.realpathSync.native(file);
+    } catch {
+      return path.resolve(file);
+    }
+  };
+  return real(entry) === real(self);
+}
+
+const isMain = isMainModule(process.argv[1]);
 if (isMain) {
   main(process.argv.slice(2)).then((code) => {
     process.exitCode = code;
