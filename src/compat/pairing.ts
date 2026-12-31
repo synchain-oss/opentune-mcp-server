@@ -29,6 +29,8 @@ export interface ListedBuild {
   readonly appVersion?: string;
   readonly platforms?: readonly string[];
   readonly verified: boolean;
+  /** The platforms the check was run on, when it was not all of `platforms`. */
+  readonly verifiedOn?: readonly string[];
   readonly note: string;
 }
 
@@ -165,11 +167,25 @@ const STEPS: Readonly<Partial<Record<PairingStatus, NextStep>>> = {
 const shortRef = (build: ListedBuild): string =>
   build.tag ?? build.version ?? (build.commit === undefined ? build.kind : build.commit.slice(0, 7));
 
+/** The name compatibility.json uses for the platform of this process (OpenTune runs on the same computer), or null. */
+export function platformName(platform: string = process.platform): string | null {
+  if (platform === 'win32') return 'windows-x64';
+  return platform === 'darwin' ? 'macos-arm64' : null;
+}
+
+/** Whether the build was checked on this platform; a check without `verifiedOn` covers every platform of the build. */
+const verifiedHere = (build: ListedBuild, platform: string | null): boolean =>
+  build.verified && (build.verifiedOn === undefined || platform === null || build.verifiedOn.includes(platform));
+
 /** Compares a running build with the builds of `record` (the one of this version of the server by default). */
-export function pairingFor(identity: BuildIdentity, record: CompatibilityRecord = currentRecord()): Pairing {
+export function pairingFor(
+  identity: BuildIdentity,
+  record: CompatibilityRecord = currentRecord(),
+  platform: string | null = platformName(),
+): Pairing {
   const found = matchBuild(identity, record.opentune);
   let status: PairingStatus;
-  if (found !== null) status = found.build.verified ? 'tested' : 'listed_not_verified';
+  if (found !== null) status = verifiedHere(found.build, platform) ? 'tested' : 'listed_not_verified';
   else
     status =
       NO_COMMIT.test(identity.commit) && identity.tag === null && identity.buildTag === null
@@ -182,7 +198,12 @@ export function pairingFor(identity: BuildIdentity, record: CompatibilityRecord 
     listed:
       found === null
         ? null
-        : { kind: found.build.kind, ref: shortRef(found.build), verified: found.build.verified, matchedBy: found.by },
+        : {
+            kind: found.build.kind,
+            ref: shortRef(found.build),
+            verified: verifiedHere(found.build, platform),
+            matchedBy: found.by,
+          },
     message: PAIRING_TEXT[status],
     ...(step === undefined ? {} : { nextStep: step }),
     ...(status === 'tested' ? {} : { url: compatibilityUrl(URL_ANCHOR) }),

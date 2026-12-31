@@ -81,7 +81,8 @@ Every release says which OpenTune build it goes with, so that nobody runs it wit
 The one record is [`compatibility.json`](../compatibility.json): one entry per server version, oldest first, and the
 entry of the release being prepared last, named `unreleased`. An entry gives the OTCP specification and the builds
 (test build tag, upstream commit, or official release) with `verified: true` when the server was run against a real
-build, and `verified: false` for "listed, not yet verified". Three things are made from it:
+build, and `verified: false` for "listed, not yet verified". `verifiedOn` names the platforms of that check when it was not
+run on all the `platforms` of the build. Three things are made from it:
 
 - the version table of `docs/COMPATIBILITY.md` and the "Which OpenTune build to use" box of `README.md` and
   `README.zh-CN.md` (generated blocks between `BEGIN GENERATED` and `END GENERATED` comments; `npm run compat:update`

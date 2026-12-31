@@ -169,6 +169,16 @@ describe('align: the offset of a vocal against a backing track', () => {
     expect(Math.abs(wide.lagSec - 1.2)).toBeLessThanOrEqual(0.015);
   });
 
+  it('measures the average lead or lag over a steady rhythm once the range is a quarter of a beat', () => {
+    // What the skill does with a clip that has no notes: 120 BPM, so 15 / 120 = 0.125 s.
+    for (const delay of [0.045, -0.06, 0]) {
+      const { vocal, backing } = files(folder(), delay, {}, {}, steadyHits(44, 0.5));
+      const result = align({ vocal, backing, maxLagSec: 15 / 120 });
+      expect(Math.abs(result.lagSec - delay)).toBeLessThanOrEqual(0.006);
+      expect(result.confident).toBe(true);
+    }
+  });
+
   it('is not confident about a steady rhythm, where several offsets fit equally well', () => {
     const dir = folder();
     const { vocal, backing } = files(dir, 0.12, {}, {}, steadyHits(44, 0.5));
@@ -179,6 +189,12 @@ describe('align: the offset of a vocal against a backing track', () => {
     expect(result.warnings.find((w) => w.code === 'LOW_CONFIDENCE')?.detail).toContain(
       'times better than the next best',
     );
+    // The way on is in the result itself, and only while the range is still wide.
+    expect(result.warnings.find((w) => w.code === 'LOW_CONFIDENCE')?.detail).toContain('--max-lag-sec 15 / BPM');
+    const other = path.join(dir, 'other.wav');
+    fs.writeFileSync(other, wavFile([vocalTrack(irregularHits(36, 99), 0, RATE, SECONDS)], { rate: RATE, bits: 16 }));
+    const narrow = align({ vocal: other, backing, maxLagSec: 0.125 });
+    expect(narrow.warnings.map((w) => w.detail).join(' ')).not.toContain('--max-lag-sec');
     expect(result.nextBest).not.toBeNull();
   });
 

@@ -64,6 +64,8 @@ export const CODEX_SOURCE = Object.freeze({
   path: PLUGIN_DIR,
   ref: 'prod',
 });
+/** Shows the model in Codex what the skills are for; without it Codex lists only their names. */
+export const CODEX_SHOW_SKILLS = 'codex features disable omit_skill_descriptions';
 /** WorkBuddy needs the sha256 of the archive, so its entry names one published release. */
 export const WORKBUDDY_ARCHIVE_RE =
   /^https:\/\/github\.com\/synchain-oss\/opentune-mcp-server\/releases\/download\/v\d+\.\d+\.\d+\/opentune-plugin\.zip$/;
@@ -147,6 +149,9 @@ export function checkClientSources({ pkg, plugin, clients, dshPatch }) {
     if (manifest.license !== pkg.license) problems.push(`${file[key]}: license must be ${pkg.license}`);
   }
 
+  // Codex shows a model only the names of skills by default, and small models then ignore them.
+  if (!String(codexPlugin.interface?.longDescription).includes(CODEX_SHOW_SKILLS))
+    problems.push(`${file.codexPlugin}: interface.longDescription must name the command "${CODEX_SHOW_SKILLS}"`);
   if (codexPlugin.skills !== './skills/') problems.push(`${file.codexPlugin}: skills must be "./skills/"`);
   if (`${PLUGIN_DIR}/${String(codexPlugin.mcpServers).replace(/^\.\//, '')}` !== file.codexMcp)
     problems.push(`${file.codexPlugin}: mcpServers must name ${file.codexMcp}`);

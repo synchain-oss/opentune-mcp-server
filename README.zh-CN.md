@@ -51,7 +51,7 @@ OpenTune MCP Server 是由 [Synchain](https://www.synchain.cn/zh) 主导的开�
 
 > **该用哪个 OpenTune 构建。** 本版本的服务(尚未发布)配套下列 OpenTune 构建;发布前会逐个重新检查:
 >
-> - 测试版 [`synchain-test/v1.8.0-ctl.3`](https://github.com/synchain-oss/OpenTune/releases/tag/synchain-test/v1.8.0-ctl.3)(Windows x64、macOS Apple 芯片):已列出,尚未在真实构建上验证。
+> - 测试版 [`synchain-test/v1.8.0-ctl.3`](https://github.com/synchain-oss/OpenTune/releases/tag/synchain-test/v1.8.0-ctl.3)(Windows x64、macOS Apple 芯片):仅在 Windows x64 上验证过。
 > - 测试版 [`synchain-test/v1.8.0-ctl.2`](https://github.com/synchain-oss/OpenTune/releases/tag/synchain-test/v1.8.0-ctl.2)(Windows x64):已列出,尚未在真实构建上验证。
 > - 上游 OpenTune 的 `standalone` 分支,提交 `86bf698`,打开控制接口后构建(CMake 选项 `OPENTUNE_ENABLE_CONTROL_API`):已列出,尚未在真实构建上验证。
 >
@@ -134,7 +134,10 @@ claude.cmd mcp add opentune --scope user -e OPENTUNE_MCP_OPENTUNE_PATH=C:\Users\
 ```text
 codex plugin marketplace add synchain-oss/opentune-mcp-server
 codex plugin add opentune@synchain-opentune
+codex features disable omit_skill_descriptions
 ```
+
+Codex 的第三行不要漏:Codex 默认只把 skill 的名字给模型看,小模型往往就不用 skill 了。这一行会让它看到你所有 skill 的描述。如果不运行,就要在每次请求里点名 skill(「用 opentune-beat-grid skill」)。
 
 ```text
 agy plugin install https://github.com/synchain-oss/opentune-mcp-server/tree/prod/plugins/opentune
@@ -144,7 +147,7 @@ agy plugin install https://github.com/synchain-oss/opentune-mcp-server/tree/prod
 dsh plugin --profile web add "github:synchain-oss/opentune-mcp-server#prod&path:/plugins/opentune"
 ```
 
-在 WorkBuddy 里,到插件页选择 +,填 marketplace 地址 `synchain-oss/opentune-mcp-server`,再安装 `opentune`(还没有在真实的 WorkBuddy 里试过,见[它的限制](docs/install.md#workbuddy))。另外三个客户端:启动客户端之前,把环境变量 `OPENTUNE_MCP_OPENTUNE_PATH` 设为测试版的路径,或者自己启动 OpenTune。Codex 默认只把 skill 的名字给模型看,所以请在请求里点名 skill(「用 opentune-beat-grid skill」),或者打开描述。这个设置,以及不装 skill、只注册服务的做法,见 [docs/install.md](docs/install.md#codex) 和 `opentune-mcp doctor --client codex`(或 `agy`、`dsh`、`workbuddy`)的输出。
+在 WorkBuddy 里,到插件页选择 +,填 marketplace 地址 `synchain-oss/opentune-mcp-server`,再安装 `opentune`(还没有在真实的 WorkBuddy 里试过,见[它的限制](docs/install.md#workbuddy))。另外三个客户端:启动客户端之前,把环境变量 `OPENTUNE_MCP_OPENTUNE_PATH` 设为测试版的路径,或者自己启动 OpenTune。各客户端的更多说明,以及不装 skill、只注册服务的做法,见 [docs/install.md](docs/install.md#codex) 和 `opentune-mcp doctor --client codex`(或 `agy`、`dsh`、`workbuddy`)的输出。
 
 **在 macOS 上**,命令去掉 `cmd /c` 包装,路径是你解压测试版的文件夹里 `OpenTune-AI.command` 的路径(这里用 `/Users/user/Apps/OpenTune-ctl/OpenTune-AI.command`):
 

@@ -2258,6 +2258,9 @@ export function pickPeak(correlation, maxLag) {
   };
 }
 
+/** A quarter of a beat at 60 BPM: a search within it needs no advice to search closer. */
+const ALIGN_NARROW_LAG_SEC = 0.25;
+
 /**
  * Whether the events of a vocal file and a backing file line up, and by how much they are apart:
  * onset envelopes of both at ALIGN_FRAME_HZ, cross-correlated within +-maxLagSec.
@@ -2300,7 +2303,12 @@ export function align({ vocal, backing, maxLagSec = ALIGN_MAX_LAG_SEC } = {}) {
       code: 'LOW_CONFIDENCE',
       detail:
         `the best match is only ${String(round(peak.confidence, 2))} times better than the next best one (confident from ` +
-        `${String(ALIGN_MIN_CONFIDENCE)}); a steady rhythm or a vocal that does not follow the backing's events makes several offsets look alike`,
+        `${String(ALIGN_MIN_CONFIDENCE)}); a steady rhythm or a vocal that does not follow the backing's events makes several offsets look alike` +
+        // Said here too, because small models stop at "not confident" without looking the next step up.
+        (maxLagSec > ALIGN_NARROW_LAG_SEC
+          ? '. If both files start together, run align again with --max-lag-sec 15 / BPM (a quarter of a beat, 0.125 at 120 BPM): ' +
+            'lagSec is then the average lead or lag of the vocal'
+          : ''),
     });
   return {
     schemaVersion: 1,

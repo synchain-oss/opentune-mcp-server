@@ -230,3 +230,16 @@ describe('result fields named in the skills', () => {
     }
   });
 });
+
+describe('a clip without notes', () => {
+  it.each(['opentune-tuning-workflow', 'opentune-beat-grid', 'opentune-lyrics-timeline'])(
+    'says what to do with a clip that has no notes yet: %s',
+    (skill) => {
+      // Every freshly imported clip is in that state, and small models gave up there or guessed.
+      const { text } = readSkill(skill);
+      const advice = text.slice(text.indexOf('**0 notes?**'));
+      expect(text).toContain('**0 notes?**');
+      expect(advice.slice(0, 500)).toContain(skill === 'opentune-beat-grid' ? '--max-lag-sec' : '`retune_speed: 0`');
+    },
+  );
+});

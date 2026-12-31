@@ -134,21 +134,21 @@ nothing is installed; with an installed analyzer the release state does not matt
 
 ## Fix the timing of a vocal
 
-1. **Read all the notes into a file.** Call `opentune_get_notes` with the clip's placement id
-   (`p:...` from `opentune_get_project`), `clock: content` and `output_path`, an absolute `.json`
-   path in a folder that exists (such as `WORK_DIR/notes.json`). It pages through the whole clip
-   itself and writes one file with every note on both clocks; the result is a short summary with the
-   `output.path` actually used (a taken name gets a number, nothing is overwritten) and the
-   `clip_revision`. If the clip is edited while it reads, it answers `REVISION_CONFLICT` and writes no
-   file: read again. `timing-plan` takes that file as it is; do not page or merge anything yourself.
-2. **Find where the grid sits on the timeline, and check it yourself.** The grid counts seconds from
-   the start of the backing-track file. Take the `sourcePath` of the vocal clip and of the backing
-   clip from `opentune_get_project`, put them in the paths file as `vocal` and `backing` (never on the
-   command line) and run:
+1. **Read all the notes into a file.** Call `opentune_get_notes` with the clip's placement id (`p:...` from
+   `opentune_get_project`), `clock: content` and `output_path`, an absolute `.json` path in a folder that exists (such as
+   `WORK_DIR/notes.json`). It writes one file with every note on both clocks; the result has the `output.path` actually used
+   (a taken name gets a number, nothing is overwritten) and the `clip_revision`. If the clip is edited while it reads, it answers
+   `REVISION_CONFLICT` and writes no file: read again. `timing-plan` takes that file as it is; do not page or merge anything yourself.
+   **0 notes?** An imported clip has none until it is tuned. You can still say how early or late the vocal is, and nothing changes in
+   the project: run `align` (step 2) with `--max-lag-sec` set to 15 / BPM (a quarter of a beat; 0.125 at 120 BPM). When both clips have
+   the same `startTimelineSec - clipInContentSec`, `lagSec` is the average lead or lag of the vocal: give it, and say that it assumes
+   both files start together. Single notes need stored notes, which `opentune_autotune_range` creates while it corrects the pitch: ask first.
+2. **Find where the grid sits on the timeline, and check it yourself.** The grid counts seconds from the start of the backing-track
+   file. Take the `sourcePath` of the vocal clip and of the backing clip from `opentune_get_project`, put them in the paths file as
+   `vocal` and `backing` (never on the command line) and run:
    `node "SKILL_DIR/scripts/beat-grid.mjs" align --paths-file "WORK_DIR/beat-paths.json"`
-   It compares the onsets of the two files (100 Hz envelopes, within +-2 s; WAV files of 16, 24 or 32 bit
-   PCM or 32 bit float) and prints `lagSec`: positive when the vocal's events come later in its file than
-   the backing's. Then `gridOffsetSec = (vocal clip startTimelineSec - clipInContentSec) + lagSec`.
+   It compares the onsets of the two files (100 Hz envelopes, within +-2 s; WAV files of 16, 24 or 32 bit PCM or 32 bit float); `lagSec` is
+   positive when the vocal's events come later in its file. Then `gridOffsetSec = (vocal clip startTimelineSec - clipInContentSec) + lagSec`.
    - `confident: true` (`confidence` 1.5 or more: the best match is that many times better than the
      next one): use it, do not ask the user. If it differs by more than 20 ms from the backing clip's
      own `startTimelineSec - clipInContentSec`, tell the user in one sentence that the backing track is

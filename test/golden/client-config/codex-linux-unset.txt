@@ -2,14 +2,14 @@ Codex, recommended: the plugin, which brings the MCP server and the skills. Run 
 
   codex plugin marketplace add synchain-oss/opentune-mcp-server
   codex plugin add opentune@synchain-opentune
+  codex features disable omit_skill_descriptions
 
 The plugin takes the path of the OpenTune executable from the environment variable OPENTUNE_MCP_OPENTUNE_PATH
 (set it for your user, then restart Codex). Without it, start OpenTune yourself first.
 
-Codex shows the model only the names of the skills, so a small model may not use them by itself. Name the skill
-in your request ("use the opentune-beat-grid skill"), or let Codex show the descriptions of all skills as well:
-
-  codex features disable omit_skill_descriptions
+Do not skip the third command. By default Codex shows the model only the names of skills, and then a small model
+often works without them. The command changes a setting of Codex: it shows the descriptions of all your skills. If
+you leave it out, name the skill in every request ("use the opentune-beat-grid skill").
 
 Advanced: only the server, without the skills. Add this to ~/.codex/config.toml instead of installing the plugin.
 

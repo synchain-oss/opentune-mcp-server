@@ -79,16 +79,14 @@ manifest of its own that starts the MCP server. What is the same everywhere:
 ```text
 codex plugin marketplace add synchain-oss/opentune-mcp-server
 codex plugin add opentune@synchain-opentune
+codex features disable omit_skill_descriptions
 ```
 
-- **Let the model see what the skills are for.** By default Codex tells the model only the names of the skills, and a small
-  model then tends to answer without them. Name the skill in your request (for example `$opentune-beat-grid`, or "use the
-  opentune-beat-grid skill"), or run this once, which shows it the descriptions of all your skills (it writes
-  `omit_skill_descriptions = false` under `[features]` in `~/.codex/config.toml`):
-
-  ```text
-  codex features disable omit_skill_descriptions
-  ```
+- **Do not skip the third command.** By default Codex tells the model only the names of skills, and a small model then tends
+  to answer without them. The command writes `omit_skill_descriptions = false` under `[features]` in
+  `~/.codex/config.toml`, which shows the model the descriptions of all your skills, not only of these four (a little more
+  text in each session). `codex features enable omit_skill_descriptions` takes it back. If you leave it out, name the skill
+  in every request, for example "use the opentune-beat-grid skill".
 
 - **Start OpenTune yourself.** Codex ends the programs that an MCP server started when it exits, an OpenTune that the agent
   launched included. Unsaved work in it is lost.
@@ -120,7 +118,8 @@ Without the skills: `opentune-mcp doctor --client dsh` prints the entry for `~/.
 
 On the plugin page choose +, enter the marketplace address `synchain-oss/opentune-mcp-server`, and install `opentune`.
 WorkBuddy downloads the plugin package of a published release and checks its SHA-256. Without the skills: put the JSON that
-`opentune-mcp doctor --client workbuddy` prints into `~/.workbuddy/mcp.json`, and trust the server when WorkBuddy asks.
+`opentune-mcp doctor --client workbuddy` prints into `~/.workbuddy-ai/mcp.json` (WorkBuddy AI, the international edition) or
+`~/.workbuddy/mcp.json` (the edition for China), and trust the server when WorkBuddy asks.
 
 Two limits. This entry follows the documentation and the code of WorkBuddy 5.13.2; it has not been tried in a running
 WorkBuddy yet. And until it names a release after 0.2.0, it installs the plugin of 0.2.0, whose skills still have their old

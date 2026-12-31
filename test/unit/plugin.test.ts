@@ -138,6 +138,11 @@ describe('the files of the other clients', () => {
     ['the Codex name', (s) => (s.clients.codexPlugin.name = 'x'), '.codex-plugin/plugin.json: name must be'],
     ['the Codex version', (s) => (s.clients.codexPlugin.version = '9.9.9'), '.codex-plugin/plugin.json: version'],
     ['the Codex licence', (s) => (s.clients.codexPlugin.license = 'x'), '.codex-plugin/plugin.json: license'],
+    [
+      'the Codex reminder',
+      (s) => ((s.clients.codexPlugin.interface as Record<string, unknown>).longDescription = 'x'),
+      'interface.longDescription must name the command',
+    ],
     ['the Codex skills', (s) => (s.clients.codexPlugin.skills = './codex/'), 'skills must be'],
     ['the Codex server file', (s) => (s.clients.codexPlugin.mcpServers = './.mcp.json'), 'mcpServers must name'],
     ['the Codex command', (s) => (clientServer(s, 'codexMcp').command = 'node'), 'must start with npx'],

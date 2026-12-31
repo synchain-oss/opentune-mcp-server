@@ -16,13 +16,14 @@
 // the notes and the README may say so; the versions made before the check existed leave it out. `server` is a
 // version (x.y.z) or "unreleased". An entry names the OpenTune build and whether this server was run against a real
 // one:
-//   testBuild       { kind, tag, commit?, appVersion?, platforms?, verified, note }
+//   testBuild       { kind, tag, commit?, appVersion?, platforms?, verified, verifiedOn?, note }
 //   upstreamSource  { kind, branch, commit, appVersion?, verified, note }
 //   official        { kind, version, tag?, commit?, appVersion?, verified, note }   (tag or commit is required)
 // A running build is recognised by its commit (a prefix of at least 7 hexadecimal digits is enough) or by a tag
 // that equals its `build.tag` or its `buildTag`; the version alone never identifies a build, because a build of
 // the source between two releases reports the version of the next one. `verified: false` means "listed, not yet
-// verified against a real build".
+// verified against a real build". `verifiedOn` names the platforms the check was run on when it was not all of
+// `platforms`: the texts then say so, and the check at run time does not call the build tested on the others.
 //
 // Usage: node scripts/compat.mjs update                  rewrites the generated blocks
 //        node scripts/compat.mjs check                   exits 1 when a generated block is out of date
@@ -55,7 +56,18 @@ const COMMIT = /^[0-9a-f]{7,40}$/;
 // Printable ASCII only, and no pipe: the text goes into Markdown tables that Prettier pads by character count.
 const PLAIN = /^[\x20-\x7e]+$/;
 const KINDS = ['testBuild', 'official', 'upstreamSource'];
-const ENTRY_KEYS = ['kind', 'tag', 'version', 'branch', 'commit', 'appVersion', 'platforms', 'verified', 'note'];
+const ENTRY_KEYS = [
+  'kind',
+  'tag',
+  'version',
+  'branch',
+  'commit',
+  'appVersion',
+  'platforms',
+  'verified',
+  'verifiedOn',
+  'note',
+];
 const RECORD_KEYS = ['server', 'spec', 'specReleased', 'runtimeCheck', 'opentune'];
 
 const isObject = (v) => typeof v === 'object' && v !== null && !Array.isArray(v);
@@ -94,7 +106,7 @@ function entryProblems(e, where) {
     return problems;
   }
   const allowed = {
-    testBuild: ['kind', 'tag', 'commit', 'appVersion', 'platforms', 'verified', 'note'],
+    testBuild: ['kind', 'tag', 'commit', 'appVersion', 'platforms', 'verified', 'verifiedOn', 'note'],
     upstreamSource: ['kind', 'branch', 'commit', 'appVersion', 'verified', 'note'],
     official: ['kind', 'version', 'tag', 'commit', 'appVersion', 'verified', 'note'],
   }[e.kind];
@@ -126,6 +138,17 @@ function entryProblems(e, where) {
     if (!ok) bad(`platforms must be a list of ${Object.keys(PLATFORM_NAMES).join(', ')} without repeats`);
   }
   if (typeof e.verified !== 'boolean') bad('verified must be true or false');
+  if (e.verifiedOn !== undefined) {
+    const ok =
+      e.verified === true &&
+      Array.isArray(e.platforms) &&
+      Array.isArray(e.verifiedOn) &&
+      e.verifiedOn.length > 0 &&
+      e.verifiedOn.length < e.platforms.length &&
+      new Set(e.verifiedOn).size === e.verifiedOn.length &&
+      e.verifiedOn.every((p) => e.platforms.includes(p));
+    if (!ok) bad('verifiedOn must list some, not all, of the platforms of a verified build, without repeats');
+  }
   if (!plain(e.note, 300)) bad('note must be 1 to 300 printable ASCII characters without |');
   return problems;
 }
@@ -224,6 +247,7 @@ const TEXT = {
       `Upstream OpenTune, branch \`${e.branch}\` at \`${short(e.commit)}\`, built with the control API switched on (CMake option \`OPENTUNE_ENABLE_CONTROL_API\`)`,
     official: (e) => `Official OpenTune \`${e.version}\``,
     verified: 'checked',
+    verifiedOn: (names) => `checked on ${names.join(', ')} only`,
     unverified: 'listed, not yet verified against a real build',
   },
   zh: {
@@ -232,12 +256,17 @@ const TEXT = {
       `上游 OpenTune 的 \`${e.branch}\` 分支,提交 \`${short(e.commit)}\`,打开控制接口后构建(CMake 选项 \`OPENTUNE_ENABLE_CONTROL_API\`)`,
     official: (e) => `官方 OpenTune \`${e.version}\``,
     verified: '已验证',
+    verifiedOn: (names) => `仅在 ${names.join('、')} 上验证过`,
     unverified: '已列出,尚未在真实构建上验证',
   },
 };
 
 const item = (entry, lang) => {
-  const state = entry.verified ? TEXT[lang].verified : TEXT[lang].unverified;
+  const state = entry.verifiedOn
+    ? TEXT[lang].verifiedOn(entry.verifiedOn.map((p) => PLATFORM_NAMES[p][lang]))
+    : entry.verified
+      ? TEXT[lang].verified
+      : TEXT[lang].unverified;
   return lang === 'zh' ? `- ${TEXT.zh[entry.kind](entry)}:${state}。` : `- ${TEXT.en[entry.kind](entry)}: ${state}.`;
 };
 
@@ -260,7 +289,11 @@ export function renderTable(data) {
         record.server === UNRELEASED ? 'unreleased (this repository)' : record.server,
         specText(record),
         tableBuildCell(e),
-        e.verified ? 'yes' : 'not yet',
+        e.verifiedOn
+          ? `on ${e.verifiedOn.map((p) => PLATFORM_NAMES[p].en).join(', ')}`
+          : e.verified
+            ? 'yes'
+            : 'not yet',
         e.note,
       ]),
     );

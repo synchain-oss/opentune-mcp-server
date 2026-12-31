@@ -248,7 +248,7 @@ macOS 测试版是 ad-hoc 签名、没有经过公证(notarize)的,所以 Gateke
 
 ## Skills in Codex, Antigravity and DSH
 
-- **Codex 不用 skill 就直接回答。** Codex 默认只把 skill 的名字给模型看。请在请求里点名 skill(`$opentune-beat-grid`),或者运行一次 `codex features disable omit_skill_descriptions`。
+- **Codex 不用 skill 就直接回答。** Codex 默认只把 skill 的名字给模型看。请运行一次 `codex features disable omit_skill_descriptions`,再开一个新会话;或者在请求里点名 skill(「用 opentune-beat-grid skill」)。
 - **Codex 一关,OpenTune 也关了。** Codex 会结束它的 MCP 服务启动的程序。请自己启动 OpenTune,让 agent 连上去。
 - **`dsh plugin` 因为没有 pnpm 而失败。** DSH 用 pnpm 安装插件:运行 `npm install -g pnpm`,打开新的终端再试。如果提示无法解析 profile bundle,请检查地址有没有加引号,结尾是不是 `&path:/plugins/opentune`。
 - **agent 启动不了 OpenTune**(`NOT_INSTALLED`)。这几个客户端从环境变量里取路径。请为你的用户设置 `OPENTUNE_MCP_OPENTUNE_PATH`,再重启客户端和它所在的终端。

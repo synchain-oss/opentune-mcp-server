@@ -428,8 +428,9 @@ The test build needs macOS 13.3 or later on Apple silicon, and the official Open
 
 ## Skills in Codex, Antigravity and DSH
 
-- **Codex answers without the skill.** By default Codex shows the model only the names of the skills. Name the skill in the
-  request (`$opentune-beat-grid`), or run `codex features disable omit_skill_descriptions` once.
+- **Codex answers without the skill.** By default Codex shows the model only the names of the skills. Run
+  `codex features disable omit_skill_descriptions` once and start a new session, or name the skill in the request ("use the
+  opentune-beat-grid skill").
 - **OpenTune closes when Codex closes.** Codex ends the programs that its MCP servers started. Start OpenTune yourself and let
   the agent connect to it.
 - **`dsh plugin` fails because pnpm is missing.** DSH installs plugins with pnpm: run `npm install -g pnpm`, open a new

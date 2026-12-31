@@ -206,7 +206,7 @@ line (`line_in_section: 1`), the token with `text: 深`. Its `start` to `end` is
    file is the track's `audio.name`. Each track is its own clip with its own content clock.
 3. Call `opentune_get_notes` with that `clip`, `clock: content`, `from` = token `start` and `to` =
    token `end` (a few tens of ms of margin is fine). If the token has `notes[]`, use those
-   `note_index` values, for example the second note only.
+   `note_index` values, for example the second note only. **0 notes?** An imported clip has none until it is tuned: create them for this range only with `opentune_autotune_range` (`mode: regenerate`, `ranges` with `from_sec` / `to_sec` of the token, `scale: {root: 0, scale: "chromatic"}`, `retune_speed: 0`), then read the notes again. That is an undo step of its own; say so in the report.
 4. Call `opentune_edit_notes` with `dry_run: true` first, using the notes from step 3, and check which notes change and by how much.
 5. If the request names the change (word and amount), apply it and report what changed and how to undo it, in the user's terms (see the ground rules of `opentune-tuning-workflow`).
    Ask first only if the word matches several places or the amount is unclear.

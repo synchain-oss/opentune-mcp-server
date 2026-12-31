@@ -322,9 +322,9 @@ describe('install snippets in the READMEs equal what doctor --client prints', ()
       const commands = golden(`${client}-win32`)
         .split('Advanced:')[0]
         ?.split('\n')
-        .filter((line) => /^ {2}(?:codex|agy|dsh) plugin /.test(line))
+        .filter((line) => /^ {2}(?:codex|agy|dsh) (?:plugin|features) /.test(line))
         .map((line) => line.trim());
-      expect(commands?.length).toBe(client === 'codex' ? 2 : 1);
+      expect(commands?.length).toBe(client === 'codex' ? 3 : 1);
       for (const doc of [file, 'docs/install.md']) expect(read(doc)).toContain(commands?.join('\n'));
     },
   );

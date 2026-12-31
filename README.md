@@ -51,7 +51,7 @@ This README covers two versions. **0.2.0** is released, as an early release. **T
 
 > **Which OpenTune build to use.** This version of the server (not released yet) goes with these OpenTune builds; each is checked again before the release:
 >
-> - Test build [`synchain-test/v1.8.0-ctl.3`](https://github.com/synchain-oss/OpenTune/releases/tag/synchain-test/v1.8.0-ctl.3) (Windows x64, macOS Apple silicon): listed, not yet verified against a real build.
+> - Test build [`synchain-test/v1.8.0-ctl.3`](https://github.com/synchain-oss/OpenTune/releases/tag/synchain-test/v1.8.0-ctl.3) (Windows x64, macOS Apple silicon): checked on Windows x64 only.
 > - Test build [`synchain-test/v1.8.0-ctl.2`](https://github.com/synchain-oss/OpenTune/releases/tag/synchain-test/v1.8.0-ctl.2) (Windows x64): listed, not yet verified against a real build.
 > - Upstream OpenTune, branch `standalone` at `86bf698`, built with the control API switched on (CMake option `OPENTUNE_ENABLE_CONTROL_API`): listed, not yet verified against a real build.
 >
@@ -134,7 +134,10 @@ claude.cmd mcp add opentune --scope user -e OPENTUNE_MCP_OPENTUNE_PATH=C:\Users\
 ```text
 codex plugin marketplace add synchain-oss/opentune-mcp-server
 codex plugin add opentune@synchain-opentune
+codex features disable omit_skill_descriptions
 ```
+
+Do not skip the third Codex line: by default Codex shows the model only the names of skills, and a small model then often works without them. The line shows it the descriptions of all your skills. If you leave it out, name the skill in every request ("use the opentune-beat-grid skill").
 
 ```text
 agy plugin install https://github.com/synchain-oss/opentune-mcp-server/tree/prod/plugins/opentune
@@ -144,7 +147,7 @@ agy plugin install https://github.com/synchain-oss/opentune-mcp-server/tree/prod
 dsh plugin --profile web add "github:synchain-oss/opentune-mcp-server#prod&path:/plugins/opentune"
 ```
 
-In WorkBuddy, choose + on the plugin page, enter the marketplace address `synchain-oss/opentune-mcp-server` and install `opentune` (not tried in a running WorkBuddy yet; see [its limits](docs/install.md#workbuddy)). In the other three, set the environment variable `OPENTUNE_MCP_OPENTUNE_PATH` to the path of your test build before you start the client, or start OpenTune yourself. Codex shows the model only the names of skills by default, so name the skill in your request ("use the opentune-beat-grid skill") or turn the descriptions on. That setting, and how to register the server without the skills, are in [docs/install.md](docs/install.md#codex) and in the output of `opentune-mcp doctor --client codex` (or `agy`, `dsh`, `workbuddy`).
+In WorkBuddy, choose + on the plugin page, enter the marketplace address `synchain-oss/opentune-mcp-server` and install `opentune` (not tried in a running WorkBuddy yet; see [its limits](docs/install.md#workbuddy)). In the other three, set the environment variable `OPENTUNE_MCP_OPENTUNE_PATH` to the path of your test build before you start the client, or start OpenTune yourself. More about each client, and how to register the server without the skills, is in [docs/install.md](docs/install.md#codex) and in the output of `opentune-mcp doctor --client codex` (or `agy`, `dsh`, `workbuddy`).
 
 **On macOS** the commands drop the `cmd /c` wrapper, and the path is that of `OpenTune-AI.command` in the folder where you unpacked the test build (`/Users/user/Apps/OpenTune-ctl/OpenTune-AI.command` here):
 

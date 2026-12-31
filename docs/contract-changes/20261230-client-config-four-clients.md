@@ -11,10 +11,10 @@ of the first three clients (`20261015-client-config-golden.md`).
 
 | File                                        | Change                                                                                               |
 | ------------------------------------------- | ---------------------------------------------------------------------------------------------------- |
-| `test/golden/client-config/codex-*.txt`     | New. The two `codex plugin` commands, the setting that shows skill descriptions, and the TOML block. |
+| `test/golden/client-config/codex-*.txt`     | New. The two `codex plugin` commands, the command that shows skill descriptions, and the TOML block. |
 | `test/golden/client-config/agy-*.txt`       | New. The `agy plugin install` command and the `agy mcp add` command.                                 |
 | `test/golden/client-config/dsh-*.txt`       | New. The `dsh plugin` command and the entry for `~/.dsh/cordis.patch.yml`.                           |
-| `test/golden/client-config/workbuddy-*.txt` | New. The marketplace address and the JSON for `~/.workbuddy/mcp.json`.                               |
+| `test/golden/client-config/workbuddy-*.txt` | New. The marketplace address and the JSON for `~/.workbuddy-ai/mcp.json` or `~/.workbuddy/mcp.json`. |
 
 Codex, Antigravity and DSH start `npx` themselves on Windows, so their snippets have no `cmd /c`. The Antigravity command
 shows real paths, because it is run as printed; the configuration files show `~` unless `--full-paths` is given.

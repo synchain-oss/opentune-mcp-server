@@ -27,6 +27,14 @@ which has not been verified against a real build. The package version does not c
   `.dsh-plugin/cordis.patch.yml`, and the marketplace files `.agents/plugins/marketplace.json` (Codex) and
   `.workbuddy-plugin/marketplace.json`. Codex, Antigravity and DSH start the server with `npx -y @synchain/opentune-mcp`.
   The WorkBuddy entry has not been tried in a running WorkBuddy. `npm run plugin:build` refuses manifests that disagree.
+- The skills say what to do with a clip that has no notes yet, which is the state of every freshly imported clip. `opentune-beat-grid`
+  gives the average lead or lag of the vocal from the audio alone (`align --max-lag-sec`, a quarter of a beat), without changing the
+  project, and the script names that step itself when its first comparison is not sure. `opentune-tuning-workflow` and
+  `opentune-lyrics-timeline` create the notes of the wanted word only, then change them. Found by running small models on a real
+  OpenTune.
+- `compatibility.json` can name the platforms a build was checked on (`verifiedOn`). This version was run against
+  `synchain-test/v1.8.0-ctl.3` on Windows x64 only: the documents say so, and on macOS `opentune_get_status` and the doctor report that
+  build as listed, not as tested.
 - `opentune-mcp doctor --client` knows `codex`, `agy`, `dsh` and `workbuddy`. It prints how to install the plugin, and then how to
   register the server alone. See `docs/install.md` and `docs/TROUBLESHOOTING.md` (both languages).
 - Every release says which OpenTune build it goes with. `compatibility.json` (new, at the root) is the one record, a
@@ -36,8 +44,8 @@ which has not been verified against a real build. The package version does not c
   unit test and `npm run compat:check` fail when they differ) and the "Works with OpenTune" section at the top of the
   release notes; `release.yml` stops before it builds anything when the version has no record. The records of `0.1.0`
   (`synchain-test/v1.8.0-ctl.1`) and `0.2.0` (`ctl.2`, `ctl.3`) are written from what they shipped with, and the one for
-  this version (`unreleased` until it is released) lists `ctl.2`, `ctl.3` and upstream `standalone` at `86bf698` (built
-  with the control API on), all three not yet verified against this version; a `ctl.1` user gets the warning. A
+  this version (`unreleased` until it is released) lists `ctl.3` (checked on Windows x64), and `ctl.2` and upstream `standalone` at `86bf698` (built
+  with the control API on), these two not yet verified against this version; a `ctl.1` user gets the warning. A
   bundle compares a running build with the record of its own version, and with `unreleased` only when it has none. `docs/RELEASE.md` describes the step.
 - `opentune_get_status` and `opentune-mcp doctor` (new check `OT_BUILD_PAIRING`) report which build is running (`appVersion`,
   `build.commit`, `build.tag`, `buildTag`, read from the discovery file, which nothing confirms: `session.hello` checks

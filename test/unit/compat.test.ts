@@ -32,6 +32,7 @@ import {
   matchBuild,
   pairingFor,
   pairingWarning,
+  platformName,
   type BuildIdentity,
   type CompatibilityRecord,
 } from '../../src/compat/pairing.js';
@@ -48,6 +49,7 @@ interface Entry {
   commit?: string;
   platforms?: string[];
   verified: boolean;
+  verifiedOn?: string[];
   note: string;
 }
 interface Record_ {
@@ -103,14 +105,15 @@ describe('compatibility.json', () => {
     expect(recordFor(data, pkg.version) !== null || servers.at(-1) === UNRELEASED).toBe(true);
   });
 
-  it('lists the builds of each record: the version being prepared has not been run against a real build yet', () => {
-    // ctl.1 is not in the list of the version being prepared (the 0.2.0 record does not have it either), and nothing in
-    // it is verified until this version has been run against a real build.
+  it('lists the builds of each record: the version being prepared was run against ctl.3, on Windows', () => {
+    // ctl.1 is not in the list of the version being prepared (the 0.2.0 record does not have it either), and only the
+    // build this version was run against is verified, for the platform it was run on.
     expect(record(data, UNRELEASED).opentune.map((e) => [e.kind, e.tag ?? e.commit?.slice(0, 7), e.verified])).toEqual([
-      ['testBuild', 'synchain-test/v1.8.0-ctl.3', false],
+      ['testBuild', 'synchain-test/v1.8.0-ctl.3', true],
       ['testBuild', 'synchain-test/v1.8.0-ctl.2', false],
       ['upstreamSource', '86bf698', false],
     ]);
+    expect(record(data, UNRELEASED).opentune.map((e) => e.verifiedOn)).toEqual([['windows-x64'], undefined, undefined]);
     const tagsOf = (server: string) =>
       record(data, server).opentune.map((e) => e.tag?.replace('synchain-test/v1.8.0-', ''));
     expect(tagsOf('0.1.0')).toEqual(['ctl.1']);
@@ -138,6 +141,20 @@ describe('compatibility.json', () => {
       ],
       ['a note holds a pipe', (d) => void (first(d).entry.note = 'a | b')],
       ['a platform is unknown', (d) => void (first(d).entry.platforms = ['linux'])],
+      ['verifiedOn names a platform the build does not have', (d) => void (first(d).entry.verifiedOn = ['linux'])],
+      [
+        'verifiedOn names every platform, which is what verified alone says',
+        (d) => void Object.assign(first(d).entry, { platforms: ['windows-x64'], verifiedOn: ['windows-x64'] }),
+      ],
+      [
+        'verifiedOn is on a build that was not verified',
+        (d) =>
+          void Object.assign(first(d).entry, {
+            platforms: ['windows-x64', 'macos-arm64'],
+            verified: false,
+            verifiedOn: ['windows-x64'],
+          }),
+      ],
       ['a record has no builds', (d) => void (first(d).record.opentune = [])],
       [
         'runtimeCheck is not a boolean',
@@ -311,6 +328,10 @@ describe('the generated documents', () => {
     const links = (box: string) => [...box.matchAll(/\]\((https?:[^)]+|docs\/[^)]+)\)/g)].map((m) => m[1]);
     const en = renderReadmeBox(data, 'en');
     const zh = renderReadmeBox(data, 'zh');
+    // A check on one platform is not told as a check on both.
+    expect(en).toContain('(Windows x64, macOS Apple silicon): checked on Windows x64 only.');
+    expect(zh).toContain('仅在 Windows x64 上验证过。');
+    expect(renderTable(data)).toMatch(/\| unreleased [^\n]*ctl\.3[^\n]*\| on Windows x64 /);
     expect(items(zh)).toHaveLength(items(en).length);
     expect(links(zh)).toEqual(links(en));
   });
@@ -413,9 +434,23 @@ describe('recognising a running build', () => {
     expect(pairingFor(ctl2, released).listed?.ref).toBe('synchain-test/v1.8.0-ctl.2');
   });
 
-  it('lists the test builds of the version being prepared as not yet verified, and warns about ctl.1', () => {
-    expect(pairingFor(CTL3, unreleased)).toMatchObject({ status: 'listed_not_verified', record: UNRELEASED });
-    expect(pairingFor(CTL3, unreleased).nextStep).toBeUndefined();
+  it('calls a build tested only on the platforms it was checked on, and warns about ctl.1', () => {
+    expect(pairingFor(CTL3, unreleased, 'windows-x64')).toMatchObject({
+      status: 'tested',
+      record: UNRELEASED,
+      listed: { verified: true },
+    });
+    expect(pairingFor(CTL3, unreleased, 'macos-arm64')).toMatchObject({
+      status: 'listed_not_verified',
+      listed: { verified: false },
+    });
+    expect(pairingFor(CTL3, unreleased, 'macos-arm64').nextStep).toBeUndefined();
+    expect(pairingFor(CTL3, released, 'macos-arm64').status).toBe('tested'); // 0.2.0 names no platforms
+    expect([platformName('win32'), platformName('darwin'), platformName('linux')]).toEqual([
+      'windows-x64',
+      'macos-arm64',
+      null,
+    ]);
     const ctl1 = { ...CTL3, commit: 'a050fae3206845bfeacc120eebef7e20c85f35b3', tag: 'synchain-test/v1.8.0-ctl.1' };
     const pairing = pairingFor(ctl1, unreleased);
     expect(pairing).toMatchObject({ status: 'not_listed', listed: null });
