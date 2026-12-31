@@ -1,0 +1,11 @@
+{
+  "mcpServers": {
+    "opentune": {
+      "command": "npx",
+      "args": ["-y", "@synchain/opentune-mcp"],
+      "env_vars": ["OPENTUNE_MCP_OPENTUNE_PATH"],
+      "startup_timeout_sec": 120,
+      "tool_timeout_sec": 600
+    }
+  }
+}

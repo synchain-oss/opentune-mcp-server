@@ -1,0 +1,31 @@
+{
+  "name": "synchain-opentune",
+  "description": "OpenTune MCP Server (by Synchain) as a WorkBuddy plugin: the MCP server and its skills, from a published GitHub release of synchain-oss/opentune-mcp-server.",
+  "owner": {
+    "name": "Synchain",
+    "email": "contact@synchain.ca",
+    "url": "https://www.synchain.ca"
+  },
+  "plugins": [
+    {
+      "name": "opentune",
+      "displayName": "OpenTune MCP Server (by Synchain)",
+      "description": "Operates OpenTune Standalone, an editor for the pitch and timing of recorded vocals, through MCP tools that report every result in a clear, structured form, with skills for the editing workflow.",
+      "author": {
+        "name": "Synchain",
+        "email": "contact@synchain.ca",
+        "url": "https://www.synchain.ca"
+      },
+      "homepage": "https://github.com/synchain-oss/opentune-mcp-server#readme",
+      "repository": "https://github.com/synchain-oss/opentune-mcp-server",
+      "license": "MIT",
+      "keywords": ["opentune", "vocal", "pitch-correction", "audio", "mcp"],
+      "category": "audio",
+      "source": {
+        "source": "archive",
+        "url": "https://github.com/synchain-oss/opentune-mcp-server/releases/download/v0.2.0/opentune-plugin.zip",
+        "sha256": "8d6646d0a7a43bac5ed7287594bbd7779b4db987ec9bf9fc98e3d9c79bec1f63"
+      }
+    }
+  ]
+}

@@ -1,8 +1,8 @@
 // SPDX-FileCopyrightText: Copyright (c) 2026 Synchain
 // SPDX-License-Identifier: MIT
 
-// The Claude Code plugin: the sources in plugins/opentune and .claude-plugin agree with each other
-// and with the npm and MCPB packages, and the assembled plugin zip is deterministic and complete.
+// The plugin: the sources in plugins/opentune and the marketplace files of every client agree with each
+// other and with the npm and MCPB packages, and the assembled plugin zip is deterministic and complete.
 
 import { createHash } from 'node:crypto';
 import fs from 'node:fs/promises';
@@ -11,6 +11,8 @@ import path from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 
 import {
+  CLIENT_SOURCES,
+  CODEX_SOURCE,
   MARKETPLACE,
   MCP_CONFIG,
   PLUGIN_ARCHIVE_URL,
@@ -37,6 +39,8 @@ interface Sources {
   marketplace: { name: string; plugins: Obj[] };
   mcpb: { version: string };
   skills: string[];
+  clients: Record<keyof typeof CLIENT_SOURCES, Obj>;
+  dshPatch: string;
 }
 
 const readJson = async (rel: string) => JSON.parse(await fs.readFile(path.join(REPO, rel), 'utf8')) as Obj;
@@ -45,6 +49,13 @@ const fresh = async () => structuredClone<Sources>(await readPluginSources(REPO)
 const option = (s: Sources) => s.plugin.userConfig.opentune_path ?? {};
 const server = (s: Sources) => s.mcp.mcpServers.opentune ?? {};
 const entry = (s: Sources) => s.marketplace.plugins[0] ?? {};
+type McpKey = 'codexMcp' | 'agyMcp';
+type MarketplaceKey = 'codexMarketplace' | 'workbuddyMarketplace';
+const clientServer = (s: Sources, key: McpKey) =>
+  (s.clients[key] as unknown as Sources['mcp']).mcpServers.opentune ?? {};
+const clientPlugins = (s: Sources, key: MarketplaceKey) =>
+  (s.clients[key] as unknown as Sources['marketplace']).plugins;
+const clientSource = (s: Sources, key: MarketplaceKey) => (clientPlugins(s, key)[0]?.source ?? {}) as Obj;
 
 describe('plugin sources of this repository', () => {
   it('are consistent', async () => {
@@ -109,6 +120,71 @@ describe('checkPluginSources', () => {
   });
 });
 
+describe('the files of the other clients', () => {
+  it('all use the one skills folder and start the published server', async () => {
+    const { clients, dshPatch } = await fresh();
+    expect(clients.codexPlugin).toMatchObject({ skills: './skills/', mcpServers: './.codex-plugin/mcp.json' });
+    expect(clientServer({ clients } as Sources, 'codexMcp')).toMatchObject({
+      command: 'npx',
+      args: ['-y', '@synchain/opentune-mcp'],
+    });
+    expect(clients.codexMarketplace).toMatchObject({ plugins: [{ name: 'opentune', source: CODEX_SOURCE }] });
+    expect(dshPatch).toContain("'skills')");
+    // A plugin.json at the plugin root would be read by Codex instead of its own file, and by Antigravity too.
+    await expect(fs.stat(path.join(REPO, 'plugins/opentune/plugin.json'))).rejects.toThrow('ENOENT');
+  });
+
+  it.each<[string, (s: Sources) => unknown, string]>([
+    ['the Codex name', (s) => (s.clients.codexPlugin.name = 'x'), '.codex-plugin/plugin.json: name must be'],
+    ['the Codex version', (s) => (s.clients.codexPlugin.version = '9.9.9'), '.codex-plugin/plugin.json: version'],
+    ['the Codex licence', (s) => (s.clients.codexPlugin.license = 'x'), '.codex-plugin/plugin.json: license'],
+    ['the Codex skills', (s) => (s.clients.codexPlugin.skills = './codex/'), 'skills must be'],
+    ['the Codex server file', (s) => (s.clients.codexPlugin.mcpServers = './.mcp.json'), 'mcpServers must name'],
+    ['the Codex command', (s) => (clientServer(s, 'codexMcp').command = 'node'), 'must start with npx'],
+    ['the Codex timeout', (s) => delete clientServer(s, 'codexMcp').tool_timeout_sec, 'tool_timeout_sec must be 600'],
+    ['the Codex variables', (s) => delete clientServer(s, 'codexMcp').env_vars, 'env_vars must pass on'],
+    ['the Codex source', (s) => (clientSource(s, 'codexMarketplace').ref = 'dev'), 'source must be'],
+    [
+      'a Codex entry version',
+      (s) => Object.assign(clientPlugins(s, 'codexMarketplace')[0] ?? {}, { version: '1.0.0' }),
+      'must not set',
+    ],
+    ['the Antigravity name', (s) => (s.clients.agyPlugin.name = 'x'), '.antigravity-plugin/plugin.json: name must be'],
+    [
+      'the Antigravity version',
+      (s) => (s.clients.agyPlugin.version = '9.9.9'),
+      '.antigravity-plugin/plugin.json: version',
+    ],
+    ['the Antigravity package', (s) => (clientServer(s, 'agyMcp').args = ['-y', 'x']), 'must start with npx'],
+    ['the Antigravity timeout', (s) => (clientServer(s, 'agyMcp').timeoutSeconds = 60), 'timeoutSeconds must be 600'],
+    ['a second server', (s) => ((s.clients.agyMcp.mcpServers as Obj).x = {}), 'exactly one server'],
+    ['the DSH version', (s) => (s.clients.dshPackage.version = '9.9.9'), 'plugins/opentune/package.json: version'],
+    ['a public DSH package', (s) => delete s.clients.dshPackage.private, 'must be private'],
+    ['a DSH dependency', (s) => (s.clients.dshPackage.dependencies = { x: '1.0.0' }), 'must not have dependencies'],
+    ['a DSH script', (s) => (s.clients.dshPackage.scripts = { postinstall: 'x' }), 'must not have scripts'],
+    ['the DSH patch file', (s) => (s.clients.dshPackage.dsh = {}), 'dsh.bundle.patch must name'],
+    ['the DSH package name', (s) => (s.clients.dshPackage.name = 'x'), "must contain 'x/package.json'"],
+    ['the DSH command', (s) => (s.dshPatch = s.dshPatch.replace('npx', 'node')), 'must contain command: npx'],
+    ['the DSH timeout', (s) => (s.dshPatch = s.dshPatch.replace('600000', '60000')), 'toolCallTimeoutMs: 600000'],
+    [
+      'an unversioned WorkBuddy URL',
+      (s) => (clientSource(s, 'workbuddyMarketplace').url = PLUGIN_ARCHIVE_URL),
+      'a versioned URL',
+    ],
+    ['the WorkBuddy hash', (s) => delete clientSource(s, 'workbuddyMarketplace').sha256, 'needs the sha256'],
+    [
+      'a second WorkBuddy entry',
+      (s) => clientPlugins(s, 'workbuddyMarketplace').push({ name: 'x' }),
+      'exactly one plugin',
+    ],
+    ['a backslash', (s) => (s.clients.agyPlugin.homepage = 'a\\b'), 'forward slashes'],
+  ])('turns red on %s', async (_label, change, message) => {
+    const sources = await fresh();
+    change(sources);
+    expect(checkPluginSources(sources).join('\n')).toContain(message);
+  });
+});
+
 describe('plugin assembly', () => {
   let tree: PluginTree | undefined;
   afterEach(async () => {
@@ -117,19 +193,25 @@ describe('plugin assembly', () => {
   });
 
   it('holds the sources, the bundle in servers/, the licence and the notices, and nothing from servers/ or caches', async () => {
-    tree = await pluginTree({ skills: { 'tuning-workflow': goodSkill('tuning-workflow') } });
+    tree = await pluginTree({ skills: { 'opentune-tuning-workflow': goodSkill('opentune-tuning-workflow') } });
     await tree.write('plugins/opentune/servers/opentune-mcp.mjs', 'stale copy');
-    await tree.write('plugins/opentune/skills/tuning-workflow/__pycache__/x.pyc', 'cache');
-    await tree.write('plugins/opentune/skills/tuning-workflow/y.pyc', 'cache');
+    await tree.write('plugins/opentune/skills/opentune-tuning-workflow/__pycache__/x.pyc', 'cache');
+    await tree.write('plugins/opentune/skills/opentune-tuning-workflow/y.pyc', 'cache');
     const built = await assemblePlugin(tree.root);
     expect(built.files).toEqual([
+      '.antigravity-plugin/plugin.json',
       '.claude-plugin/plugin.json',
+      '.codex-plugin/mcp.json',
+      '.codex-plugin/plugin.json',
+      '.dsh-plugin/cordis.patch.yml',
       '.mcp.json',
       'LICENSE',
       'THIRD-PARTY-NOTICES.md',
+      'mcp_config.json',
+      'package.json',
       SERVER_PATH,
-      'skills/tuning-workflow/SKILL.md',
-      'skills/tuning-workflow/reference/notes.md',
+      'skills/opentune-tuning-workflow/SKILL.md',
+      'skills/opentune-tuning-workflow/reference/notes.md',
     ]);
     const zip = readZip(built.bytes);
     expect(zip.map((e) => e.name)).toEqual(built.files);
@@ -139,8 +221,8 @@ describe('plugin assembly', () => {
   });
 
   it('leaves the skill test files out of the plugin and ships the rest of the skill', async () => {
-    tree = await pluginTree({ skills: { 'lyrics-timeline': goodSkill('lyrics-timeline') } });
-    const skill = 'plugins/opentune/skills/lyrics-timeline';
+    tree = await pluginTree({ skills: { 'opentune-lyrics-timeline': goodSkill('opentune-lyrics-timeline') } });
+    const skill = 'plugins/opentune/skills/opentune-lyrics-timeline';
     for (const rel of [
       'tests/test_x.py',
       'requirements-test.txt',
@@ -155,20 +237,20 @@ describe('plugin assembly', () => {
     await tree.write(`${skill}/scripts/run.py`, 'print()');
     const built = await assemblePlugin(tree.root);
     expect(built.files.filter((f) => f.startsWith('skills/'))).toEqual([
-      'skills/lyrics-timeline/SKILL.md',
-      'skills/lyrics-timeline/reference/notes.md',
-      'skills/lyrics-timeline/requirements.txt',
-      'skills/lyrics-timeline/scripts/run.py',
+      'skills/opentune-lyrics-timeline/SKILL.md',
+      'skills/opentune-lyrics-timeline/reference/notes.md',
+      'skills/opentune-lyrics-timeline/requirements.txt',
+      'skills/opentune-lyrics-timeline/scripts/run.py',
     ]);
   });
 
   it('gives the same bytes twice, and other bytes when a skill changes', async () => {
-    tree = await pluginTree({ skills: { 'check-results': goodSkill('check-results') } });
+    tree = await pluginTree({ skills: { 'opentune-check-results': goodSkill('opentune-check-results') } });
     const a = await assemblePlugin(tree.root);
     await new Promise((resolve) => setTimeout(resolve, 20));
     const b = await assemblePlugin(tree.root);
     expect(b.bytes.equals(a.bytes)).toBe(true);
-    await tree.write('plugins/opentune/skills/check-results/SKILL.md', 'changed');
+    await tree.write('plugins/opentune/skills/opentune-check-results/SKILL.md', 'changed');
     expect((await assemblePlugin(tree.root)).sha256).not.toBe(a.sha256);
   });
 

@@ -1,8 +1,11 @@
 // SPDX-FileCopyrightText: Copyright (c) 2026 Synchain
 // SPDX-License-Identifier: MIT
 
-// Claude Code plugin packaging. plugins/opentune/ in the repository holds the plugin manifest, the
-// MCP server configuration and the skills; the server bundle is never committed there. This script
+// Plugin packaging. plugins/opentune/ in the repository holds the skills and, for each client, the
+// plugin manifest and the MCP server configuration; the server bundle is never committed there. The
+// other clients (CLIENT_SOURCES) install that directory from Git and start the server from npm, and
+// checkPluginSources keeps their files in step. For Claude Code (and WorkBuddy, which reads the same
+// format) this script
 // assembles the installable plugin from that directory, the built bundle (dist/opentune-mcp.mjs),
 // LICENSE and THIRD-PARTY-NOTICES.md, and zips it so that the same inputs always give the same
 // bytes (zipStored from scripts/mcpb.mjs: sorted entries, fixed timestamps, stored). The zip is
@@ -36,6 +39,34 @@ export const PLUGIN_MANIFEST = `${PLUGIN_DIR}/.claude-plugin/plugin.json`;
 export const MCP_CONFIG = `${PLUGIN_DIR}/.mcp.json`;
 export const MARKETPLACE = '.claude-plugin/marketplace.json';
 export const MCPB_MANIFEST = 'mcpb/manifest.json';
+/** The files other clients read, by the names checkPluginSources uses for them. */
+export const CLIENT_SOURCES = Object.freeze({
+  codexPlugin: `${PLUGIN_DIR}/.codex-plugin/plugin.json`,
+  codexMcp: `${PLUGIN_DIR}/.codex-plugin/mcp.json`,
+  codexMarketplace: '.agents/plugins/marketplace.json',
+  agyPlugin: `${PLUGIN_DIR}/.antigravity-plugin/plugin.json`,
+  agyMcp: `${PLUGIN_DIR}/mcp_config.json`,
+  dshPackage: `${PLUGIN_DIR}/package.json`,
+  workbuddyMarketplace: '.workbuddy-plugin/marketplace.json',
+});
+export const DSH_PATCH = `${PLUGIN_DIR}/.dsh-plugin/cordis.patch.yml`;
+/** How a client without the bundle starts the server: the published npm package. */
+export const NPX_ARGS = Object.freeze(['-y', '@synchain/opentune-mcp']);
+/** Longest wait for one tool call in the clients that have a setting for it, in seconds. */
+export const TOOL_TIMEOUT_SEC = 600;
+/**
+ * The marketplace entry of Codex: the plugin directory on the release branch, so the entry stays the
+ * same from one release to the next.
+ */
+export const CODEX_SOURCE = Object.freeze({
+  source: 'git-subdir',
+  url: 'https://github.com/synchain-oss/opentune-mcp-server.git',
+  path: PLUGIN_DIR,
+  ref: 'prod',
+});
+/** WorkBuddy needs the sha256 of the archive, so its entry names one published release. */
+export const WORKBUDDY_ARCHIVE_RE =
+  /^https:\/\/github\.com\/synchain-oss\/opentune-mcp-server\/releases\/download\/v\d+\.\d+\.\d+\/opentune-plugin\.zip$/;
 export const BUNDLE = 'dist/opentune-mcp.mjs';
 /** Where the bundle sits inside the assembled plugin; .mcp.json names it. */
 export const SERVER_PATH = 'servers/opentune-mcp.mjs';
@@ -94,16 +125,94 @@ const reserved = (name) => RESERVED_WORDS.filter((word) => String(name).toLowerC
 // ---------------------------------------------------------------------------------------------
 // consistency
 
+const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+
+/**
+ * Checks the files of the clients other than Claude Code: the versions and names agree with
+ * package.json and the Claude Code plugin, every server entry starts the npm package with the long
+ * tool timeout, and every marketplace entry points at something that client can install.
+ * @returns {string[]}
+ */
+export function checkClientSources({ pkg, plugin, clients, dshPatch }) {
+  const problems = [];
+  const { codexPlugin, codexMcp, codexMarketplace, agyPlugin, agyMcp, dshPackage, workbuddyMarketplace } = clients;
+  const file = CLIENT_SOURCES;
+
+  for (const [key, manifest] of Object.entries({ codexPlugin, agyPlugin })) {
+    if (manifest.name !== plugin.name) problems.push(`${file[key]}: name must be "${plugin.name}"`);
+  }
+  for (const [key, manifest] of Object.entries({ codexPlugin, agyPlugin, dshPackage })) {
+    if (manifest.version !== pkg.version)
+      problems.push(`${file[key]}: version ${manifest.version} differs from package.json ${pkg.version}`);
+    if (manifest.license !== pkg.license) problems.push(`${file[key]}: license must be ${pkg.license}`);
+  }
+
+  if (codexPlugin.skills !== './skills/') problems.push(`${file.codexPlugin}: skills must be "./skills/"`);
+  if (`${PLUGIN_DIR}/${String(codexPlugin.mcpServers).replace(/^\.\//, '')}` !== file.codexMcp)
+    problems.push(`${file.codexPlugin}: mcpServers must name ${file.codexMcp}`);
+  for (const [key, config, timeout] of [
+    ['codexMcp', codexMcp, 'tool_timeout_sec'],
+    ['agyMcp', agyMcp, 'timeoutSeconds'],
+  ]) {
+    const server = config.mcpServers?.[PLUGIN_NAME];
+    if (!isObject(server) || Object.keys(config.mcpServers).length !== 1) {
+      problems.push(`${file[key]}: must declare exactly one server, "${PLUGIN_NAME}"`);
+      continue;
+    }
+    if (server.command !== 'npx' || !same(server.args, NPX_ARGS))
+      problems.push(`${file[key]}: the server must start with npx ${NPX_ARGS.join(' ')}`);
+    if (server[timeout] !== TOOL_TIMEOUT_SEC)
+      problems.push(`${file[key]}: ${timeout} must be ${String(TOOL_TIMEOUT_SEC)}`);
+  }
+  if (!same(codexMcp.mcpServers?.[PLUGIN_NAME]?.env_vars, Object.keys(SERVER_ENV)))
+    problems.push(`${file.codexMcp}: env_vars must pass on ${Object.keys(SERVER_ENV).join(', ')}`);
+
+  if (dshPackage.private !== true) problems.push(`${file.dshPackage}: must be private; it is installed from Git`);
+  for (const key of ['dependencies', 'scripts']) {
+    if (key in dshPackage) problems.push(`${file.dshPackage}: must not have ${key}`);
+  }
+  if (`${PLUGIN_DIR}/${String(dshPackage.dsh?.bundle?.patch).replace(/^\.\//, '')}` !== DSH_PATCH)
+    problems.push(`${file.dshPackage}: dsh.bundle.patch must name ${DSH_PATCH}`);
+  const patch = dshPatch.replaceAll('"', "'"); // the formatter chooses the quotes
+  for (const text of [
+    `'${dshPackage.name}/package.json'`,
+    'command: npx',
+    `args: ['${NPX_ARGS.join("', '")}']`,
+    `toolCallTimeoutMs: ${String(TOOL_TIMEOUT_SEC * 1000)}`,
+  ]) {
+    if (!patch.includes(text)) problems.push(`${DSH_PATCH}: must contain ${text}`);
+  }
+
+  for (const [key, marketplace] of Object.entries({ codexMarketplace, workbuddyMarketplace })) {
+    const entry = marketplace.plugins?.[0];
+    if (marketplace.plugins?.length !== 1 || entry?.name !== plugin.name)
+      problems.push(`${file[key]}: must list exactly one plugin, "${plugin.name}"`);
+    if (entry && 'version' in entry) problems.push(`${file[key]}: the entry must not set a version`);
+  }
+  if (!same(codexMarketplace.plugins?.[0]?.source, CODEX_SOURCE))
+    problems.push(`${file.codexMarketplace}: the entry's source must be ${JSON.stringify(CODEX_SOURCE)}`);
+  const archive = workbuddyMarketplace.plugins?.[0]?.source;
+  if (archive?.source !== 'archive' || !WORKBUDDY_ARCHIVE_RE.test(String(archive?.url)))
+    problems.push(
+      `${file.workbuddyMarketplace}: the source must be the ${PLUGIN_ZIP} of one release (a versioned URL)`,
+    );
+  if (!/^[0-9a-f]{64}$/.test(String(archive?.sha256)))
+    problems.push(`${file.workbuddyMarketplace}: the source needs the sha256 of that file, 64 lowercase hex digits`);
+  return problems;
+}
+
 /**
  * Checks the plugin sources against each other and against the other packages: one version for
  * package.json, the plugin manifest and the MCPB manifest; the plugin and marketplace entry names
  * agree and use no reserved word; .mcp.json starts the bundle with node and passes the OpenTune
  * path setting, which the manifest declares exactly as the MCPB manifest does; the marketplace
- * entry downloads the release asset; manifest paths use forward slashes.
- * @param {{ pkg: any, plugin: any, mcp: any, marketplace: any, mcpb: any, skills?: string[] }} input
+ * entry downloads the release asset; manifest paths use forward slashes. The files of the other
+ * clients are checked by checkClientSources.
+ * @param {{ pkg: any, plugin: any, mcp: any, marketplace: any, mcpb: any, skills?: string[],
+ *   clients: Record<keyof typeof CLIENT_SOURCES, any>, dshPatch: string }} input
  * @returns {string[]}
  */
-export function checkPluginSources({ pkg, plugin, mcp, marketplace, mcpb, skills = [] }) {
+export function checkPluginSources({ pkg, plugin, mcp, marketplace, mcpb, skills = [], clients, dshPatch }) {
   const problems = [];
   if (plugin.name !== PLUGIN_NAME) problems.push(`${PLUGIN_MANIFEST}: name must be "${PLUGIN_NAME}"`);
   if (plugin.version !== pkg.version)
@@ -165,6 +274,7 @@ export function checkPluginSources({ pkg, plugin, mcp, marketplace, mcpb, skills
     [PLUGIN_MANIFEST, plugin],
     [MCP_CONFIG, mcp],
     [MARKETPLACE, marketplace],
+    ...Object.entries(clients).map(([key, value]) => [CLIENT_SOURCES[key], value]),
   ]) {
     for (const { at, value: s } of strings(value)) {
       if (s.includes('\\')) problems.push(`${file}: ${at} contains a backslash; manifest paths use forward slashes`);
@@ -173,6 +283,7 @@ export function checkPluginSources({ pkg, plugin, mcp, marketplace, mcpb, skills
   for (const n of [plugin.name, ...skills]) {
     if (reserved(n).length) problems.push(`${PLUGIN_DIR}: name "${n}" contains a reserved word`);
   }
+  problems.push(...checkClientSources({ pkg, plugin, clients, dshPatch }));
   return problems;
 }
 
@@ -183,6 +294,8 @@ export async function readPluginSources(root = ROOT) {
     .filter((e) => e.isDirectory())
     .map((e) => e.name)
     .sort();
+  const clients = {};
+  for (const [key, file] of Object.entries(CLIENT_SOURCES)) clients[key] = await readJson(file, root);
   return {
     pkg: await readJson('package.json', root),
     plugin: await readJson(PLUGIN_MANIFEST, root),
@@ -190,6 +303,8 @@ export async function readPluginSources(root = ROOT) {
     marketplace: await readJson(MARKETPLACE, root),
     mcpb: await readJson(MCPB_MANIFEST, root),
     skills,
+    clients: /** @type {Record<keyof typeof CLIENT_SOURCES, any>} */ (clients),
+    dshPatch: await fs.readFile(path.join(root, DSH_PATCH), 'utf8'),
   };
 }
 

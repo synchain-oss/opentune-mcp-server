@@ -1,0 +1,23 @@
+{
+  "name": "@synchain/opentune-plugin",
+  "version": "0.2.0",
+  "private": true,
+  "description": "The OpenTune plugin as a DeepSeek Harness (DSH) bundle: the MCP server and its skills. Installed from the Git repository, not from npm.",
+  "license": "MIT",
+  "author": "Synchain <contact@synchain.ca> (https://www.synchain.ca)",
+  "homepage": "https://github.com/synchain-oss/opentune-mcp-server#readme",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/synchain-oss/opentune-mcp-server.git",
+    "directory": "plugins/opentune"
+  },
+  "files": [
+    ".dsh-plugin",
+    "skills"
+  ],
+  "dsh": {
+    "bundle": {
+      "patch": "./.dsh-plugin/cordis.patch.yml"
+    }
+  }
+}

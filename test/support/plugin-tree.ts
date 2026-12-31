@@ -2,13 +2,15 @@
 // SPDX-License-Identifier: MIT
 
 // A temporary repository tree with what the plugin, skills and release packaging read: the real
-// plugin, marketplace and MCPB manifests (with the version replaced), a stand-in bundle, LICENSE,
+// plugin, marketplace and MCPB manifests of every client (with the version replaced), a stand-in bundle, LICENSE,
 // THIRD-PARTY-NOTICES.md and the given skills.
 
 import fs from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+
+import { CLIENT_SOURCES, DSH_PATCH } from '../../scripts/plugin.mjs';
 
 export const REPO = fileURLToPath(new URL('../..', import.meta.url));
 
@@ -49,6 +51,8 @@ export async function pluginTree({
   await json('plugins/opentune/.claude-plugin/plugin.json', (v) => (v.version = version));
   await json('plugins/opentune/.mcp.json', () => undefined);
   await json('.claude-plugin/marketplace.json', () => undefined);
+  for (const file of Object.values(CLIENT_SOURCES)) await json(file, (v) => 'version' in v && (v.version = version));
+  await write(DSH_PATCH, await fs.readFile(path.join(REPO, DSH_PATCH)));
   await write('plugins/opentune/servers/.gitignore', '*\n!.gitignore\n');
   await write('LICENSE', 'MIT License\n');
   await write('THIRD-PARTY-NOTICES.md', '# Notices\n');
