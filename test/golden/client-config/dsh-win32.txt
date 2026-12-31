@@ -1,0 +1,28 @@
+DSH, recommended: the plugin, which brings the MCP server and the skills. Run this once in a terminal.
+
+  dsh plugin --profile web add "github:synchain-oss/opentune-mcp-server#prod&path:/plugins/opentune"
+
+The plugin takes the path of the OpenTune executable from the environment variable OPENTUNE_MCP_OPENTUNE_PATH
+(set it for your user, then restart DSH). Without it, start OpenTune yourself first.
+
+The command needs pnpm on the PATH (npm install -g pnpm). Replace web if you use another profile.
+
+Advanced: only the server, without the skills. Add this to ~/.dsh/cordis.patch.yml instead of installing the
+plugin (replace a line that holds only []).
+
+  - insert:
+      - id: opentune-mcp
+        name: "@deepseek-ai/dsh-mcp-client"
+        config:
+          serverName: opentune
+          transport: stdio
+          command: npx
+          args: ["-y", "@synchain/opentune-mcp"]
+          env:
+            OPENTUNE_MCP_OPENTUNE_PATH: "~\\Apps\\OpenTune\\OpenTune.exe"
+          toolCallTimeoutMs: 600000
+
+Paths are shown with ~ for your home directory, but neither a configuration file nor every shell expands
+~, so write the full path there, or run this command again with --full-paths.
+
+Nothing was written; this command only prints.

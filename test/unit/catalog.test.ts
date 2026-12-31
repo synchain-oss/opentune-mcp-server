@@ -316,6 +316,26 @@ describe('install snippets in the READMEs equal what doctor --client prints', ()
     expect(read(file)).toContain(json);
   });
 
+  it.each(readmes.flatMap((file) => ['codex', 'agy', 'dsh'].map((client) => [file, client] as const)))(
+    '%s: the plugin commands of %s',
+    (file, client) => {
+      const commands = golden(`${client}-win32`)
+        .split('Advanced:')[0]
+        ?.split('\n')
+        .filter((line) => /^ {2}(?:codex|agy|dsh) plugin /.test(line))
+        .map((line) => line.trim());
+      expect(commands?.length).toBe(client === 'codex' ? 2 : 1);
+      for (const doc of [file, 'docs/install.md']) expect(read(doc)).toContain(commands?.join('\n'));
+    },
+  );
+
+  it('names the Codex command that shows the skill descriptions in every place that explains it', () => {
+    const command = 'codex features disable omit_skill_descriptions';
+    for (const file of ['docs/install.md', 'docs/TROUBLESHOOTING.md', 'docs/TROUBLESHOOTING.zh-CN.md'])
+      expect(read(file)).toContain(command);
+    expect(golden('codex-win32')).toContain(`  ${command}\n`);
+  });
+
   it('prints the same JSON block for Cursor and Claude Desktop', () => {
     expect(jsonBlock(golden('claude-desktop-win32'))).toBe(jsonBlock(golden('cursor-win32')));
   });

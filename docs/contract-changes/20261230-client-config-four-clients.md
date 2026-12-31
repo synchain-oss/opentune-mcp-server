@@ -1,0 +1,26 @@
+# Contract change: client configuration for Codex, Antigravity, DSH and WorkBuddy
+
+## Background
+
+The skills and the plugin were made for Claude Code. They now install in Codex, Antigravity (agy), DSH and WorkBuddy as well,
+and `opentune-mcp doctor --client` prints how, for each of them: first the plugin, which brings the server and the skills,
+then the server alone. The text is what users copy and run, so it is compared byte for byte with golden files, like that
+of the first three clients (`20261015-client-config-golden.md`).
+
+## Files
+
+| File                                        | Change                                                                                               |
+| ------------------------------------------- | ---------------------------------------------------------------------------------------------------- |
+| `test/golden/client-config/codex-*.txt`     | New. The two `codex plugin` commands, the setting that shows skill descriptions, and the TOML block. |
+| `test/golden/client-config/agy-*.txt`       | New. The `agy plugin install` command and the `agy mcp add` command.                                 |
+| `test/golden/client-config/dsh-*.txt`       | New. The `dsh plugin` command and the entry for `~/.dsh/cordis.patch.yml`.                           |
+| `test/golden/client-config/workbuddy-*.txt` | New. The marketplace address and the JSON for `~/.workbuddy/mcp.json`.                               |
+
+Codex, Antigravity and DSH start `npx` themselves on Windows, so their snippets have no `cmd /c`. The Antigravity command
+shows real paths, because it is run as printed; the configuration files show `~` unless `--full-paths` is given.
+
+## Compatibility
+
+New files only. The output for `claude-code`, `claude-desktop` and `cursor` does not change, and neither do the OTCP
+specification (`spec/otcp/v1/`), the tool catalog and the instructions of the server. The help text names the seven
+clients, and the message for an unknown client lists them.

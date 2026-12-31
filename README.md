@@ -87,11 +87,11 @@ The first time OpenTune starts with a fresh data folder it shows a one-time welc
 
 ## Install
 
-`opentune-mcp doctor --client <claude-code|claude-desktop|cursor>` prints the configuration for a client with your own paths filled in. It only prints; it never writes a client's configuration file. The snippets below are what it prints on Windows, with `C:\Users\user\Apps\OpenTune\OpenTune.exe` standing for the path of your test build. On macOS the same commands work without the `cmd /c` wrapper and with `/Users/user/Apps/OpenTune-ctl/OpenTune-AI.command` as the path (see the macOS snippets after the Cursor example).
+`opentune-mcp doctor --client <claude-code|claude-desktop|cursor|codex|agy|dsh|workbuddy>` prints the configuration for a client with your own paths filled in. It only prints; it never writes a client's configuration file. The snippets below are what it prints on Windows, with `C:\Users\user\Apps\OpenTune\OpenTune.exe` standing for the path of your test build. On macOS the same commands work without the `cmd /c` wrapper and with `/Users/user/Apps/OpenTune-ctl/OpenTune-AI.command` as the path (see the macOS snippets after the Cursor example).
 
 **Claude Desktop (recommended): the MCPB package.** Download `opentune-mcp-<version>.mcpb` and its `.sha256` file from the [GitHub Releases](https://github.com/synchain-oss/opentune-mcp-server/releases) page, check the checksum, open the `.mcpb` file (or drag it into Settings > Extensions) and choose Install. In the extension settings, set "OpenTune executable" to the test build's `OpenTune.exe`. Details: [docs/install.md](docs/install.md). Advanced: register the npm package by hand with `opentune-mcp doctor --client claude-desktop`.
 
-**Claude Desktop: the skills.** Claude Desktop's chat does not run the MCP server inside a Claude Code plugin, so it gets the tools from the MCPB package above. The workflow guidance comes separately: extract `opentune-skills-<version>.zip` from the same release and upload each zip in it as a skill in Claude's settings. The skills contain instructions only and act through the MCP tools, so they help where the MCPB package is installed; claude.ai in a browser has no local tools. Skills that need local tools (the `lyrics-timeline` Python runtime, the `beat-grid` analyzer it downloads) ship with the plugin only.
+**Claude Desktop: the skills.** Claude Desktop's chat does not run the MCP server inside a Claude Code plugin, so it gets the tools from the MCPB package above. The workflow guidance comes separately: extract `opentune-skills-<version>.zip` from the same release and upload each zip in it as a skill in Claude's settings. The skills contain instructions only and act through the MCP tools, so they help where the MCPB package is installed; claude.ai in a browser has no local tools. Skills that need local tools (the `opentune-lyrics-timeline` Python runtime, the `opentune-beat-grid` analyzer it downloads) ship with the plugin only.
 
 **Claude Code (recommended): the plugin.** The plugin holds the MCP server and the skills that guide the editing workflow, and needs Node.js 22 or later on `PATH`. Run these two commands once in a terminal (they work the same in PowerShell). `--config` sets the "OpenTune executable" option to the test build's `OpenTune.exe`; leave it out to set it later in `/config`, or to use only an OpenTune that you start yourself.
 
@@ -128,6 +128,23 @@ claude.cmd mcp add opentune --scope user -e OPENTUNE_MCP_OPENTUNE_PATH=C:\Users\
   }
 }
 ```
+
+**Codex, Antigravity, DSH and WorkBuddy: the plugin.** The same plugin, with the MCP server and all four skills, installs in these clients too. It needs Node.js 22 or later on `PATH`; DSH also needs pnpm. Run the lines of your client once in a terminal:
+
+```text
+codex plugin marketplace add synchain-oss/opentune-mcp-server
+codex plugin add opentune@synchain-opentune
+```
+
+```text
+agy plugin install https://github.com/synchain-oss/opentune-mcp-server/tree/prod/plugins/opentune
+```
+
+```text
+dsh plugin --profile web add "github:synchain-oss/opentune-mcp-server#prod&path:/plugins/opentune"
+```
+
+In WorkBuddy, choose + on the plugin page, enter the marketplace address `synchain-oss/opentune-mcp-server` and install `opentune` (not tried in a running WorkBuddy yet; see [its limits](docs/install.md#workbuddy)). In the other three, set the environment variable `OPENTUNE_MCP_OPENTUNE_PATH` to the path of your test build before you start the client, or start OpenTune yourself. Codex shows the model only the names of skills by default, so name the skill in your request ("use the opentune-beat-grid skill") or turn the descriptions on. That setting, and how to register the server without the skills, are in [docs/install.md](docs/install.md#codex) and in the output of `opentune-mcp doctor --client codex` (or `agy`, `dsh`, `workbuddy`).
 
 **On macOS** the commands drop the `cmd /c` wrapper, and the path is that of `OpenTune-AI.command` in the folder where you unpacked the test build (`/Users/user/Apps/OpenTune-ctl/OpenTune-AI.command` here):
 
@@ -176,7 +193,7 @@ OpenTune analyses a recorded vocal, shows it as notes and a pitch curve, and re-
 - **Import and export:** open audio files and export a clip, a track or the full mix as WAV.
 - **Read the analysis:** notes, pitch curves, the detected key, analysis and render status, and a pitch summary per phrase that an agent can reason about. A key can also be estimated from a WAV of the backing track or the mix.
 - **Auto-tune and note edits:** run OpenTune's AUTO correction on chosen time ranges, set a note's target pitch, shift it by cents, snap it to the scale, change retune speed, vibrato and drift, and set a clip's key and pitch shift.
-- **Timing:** shift a section earlier or later, and move time handles. The `beat-grid` skill measures the tempo and beat grid of a backing track or the original mix and plans those shifts for a whole song, a batch of up to 64 operations at a time; its analyzer is downloaded only after the user agrees (about 85 to 90 MB with the default model).
+- **Timing:** shift a section earlier or later, and move time handles. The `opentune-beat-grid` skill measures the tempo and beat grid of a backing track or the original mix and plans those shifts for a whole song, a batch of up to 64 operations at a time; its analyzer is downloaded only after the user agrees (about 85 to 90 MB with the default model).
 - **Arrangement and tracks:** move, trim, fade and set the gain of clips on the timeline; split, merge, delete and copy clips; mute, solo and set the volume and colour of tracks; show hidden tracks, duplicate and delete tracks.
 - **Playback and window:** play, pause, stop and seek; set the tempo, time signature and loop; select a clip and close dialogs.
 - **Projects and settings:** save a project, save it under a new name, open another one; read and change OpenTune's global settings (tuning frequency, hybrid mode, editing scheme, audio device). OpenTune has no autosave, so the agent writes a copy after each step and saves the project file when you agree. When you are done, the agent can close OpenTune; unlike the window's close button it refuses to close over unsaved changes unless you agree to lose them.
@@ -284,7 +301,7 @@ OpenTune Standalone with the control API  (synchain-oss/OpenTune, AGPL-3.0)
 - **`RUNNING_WITHOUT_API` was only checked by hand.** The state of an official OpenTune that runs without the control API was verified manually, not by an automated test.
 - **Read-only source folder.** An export without `path` goes next to the source file. When that folder is read-only the export fails with an error; it does not pick another folder. Give a writable `path`.
 - **First launch needs a person.** The welcome dialog has to be answered once ([First launch](#first-launch)).
-- **macOS is pre-release.** The macOS test build is for Apple silicon only, signed ad hoc and not notarized, so Gatekeeper asks for a manual approval on the first start ([Troubleshooting](docs/TROUBLESHOOTING.md#macos-first-start-blocked-by-gatekeeper)). The server's unit tests and its stdio smoke test run on a macOS runner in CI. The `beat-grid` skill (macOS universal2 analyzer) and the `lyrics-timeline` skill (Python 3.10 or later, Apple silicon) support macOS; `opentune-mcp doctor` marks the Windows-only Direct3D 12 check as not applicable there.
+- **macOS is pre-release.** The macOS test build is for Apple silicon only, signed ad hoc and not notarized, so Gatekeeper asks for a manual approval on the first start ([Troubleshooting](docs/TROUBLESHOOTING.md#macos-first-start-blocked-by-gatekeeper)). The server's unit tests and its stdio smoke test run on a macOS runner in CI. The `opentune-beat-grid` skill (macOS universal2 analyzer) and the `opentune-lyrics-timeline` skill (Python 3.10 or later, Apple silicon) support macOS; `opentune-mcp doctor` marks the Windows-only Direct3D 12 check as not applicable there.
 - **Not covered:** official OpenTune builds that lack the control API, Linux, the VST3/ARA plug-in, features that OpenTune's own window does not have, and drawing-style edits (drawing, stretching, splitting or merging notes, per-note EQ, hand-drawn curves).
 
 ## Relationship to OpenTune

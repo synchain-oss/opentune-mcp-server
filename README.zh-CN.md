@@ -87,11 +87,11 @@ OpenTune 在全新数据目录下首次启动时,会弹出一次「首次引导�
 
 ## 安装
 
-`opentune-mcp doctor --client <claude-code|claude-desktop|cursor>` 会打印该客户端的配置,并填好你自己的路径;它只打印,从不写客户端的配置文件。下面的片段就是它在 Windows 上打印的内容,其中 `C:\Users\user\Apps\OpenTune\OpenTune.exe` 代表你的测试版路径。在 macOS 上,同样的命令去掉 `cmd /c`,路径换成 `/Users/user/Apps/OpenTune-ctl/OpenTune-AI.command`(见 Cursor 示例之后的 macOS 片段)。
+`opentune-mcp doctor --client <claude-code|claude-desktop|cursor|codex|agy|dsh|workbuddy>` 会打印该客户端的配置,并填好你自己的路径;它只打印,从不写客户端的配置文件。下面的片段就是它在 Windows 上打印的内容,其中 `C:\Users\user\Apps\OpenTune\OpenTune.exe` 代表你的测试版路径。在 macOS 上,同样的命令去掉 `cmd /c`,路径换成 `/Users/user/Apps/OpenTune-ctl/OpenTune-AI.command`(见 Cursor 示例之后的 macOS 片段)。
 
 **Claude Desktop(首推):MCPB 包。** 从 [GitHub Releases](https://github.com/synchain-oss/opentune-mcp-server/releases) 页面下载 `opentune-mcp-<version>.mcpb` 与对应的 `.sha256` 文件,核对校验和,打开 `.mcpb` 文件(或拖进 设置 > 扩展)并选择安装。在扩展设置里把「OpenTune executable」设为测试版的 `OpenTune.exe`。详见 [docs/install.md](docs/install.md)。进阶:用 `opentune-mcp doctor --client claude-desktop` 手动注册 npm 包。
 
-**Claude Desktop:skills。** Claude Desktop 的聊天不会运行 Claude Code 插件里的 MCP 服务,所以它的工具来自上面的 MCPB 包。工作流程指引另行提供:从同一个 Release 解压 `opentune-skills-<version>.zip`,把里面的每个 zip 分别作为 skill 上传到 Claude 的设置里。这些 skill 只是说明,实际操作要经 MCP 工具完成,所以在装了 MCPB 包的地方才有用;浏览器里的 claude.ai 没有本机工具。需要本机工具的 skill(`lyrics-timeline` 的 Python 运行时、`beat-grid` 下载的分析器)只随插件提供。
+**Claude Desktop:skills。** Claude Desktop 的聊天不会运行 Claude Code 插件里的 MCP 服务,所以它的工具来自上面的 MCPB 包。工作流程指引另行提供:从同一个 Release 解压 `opentune-skills-<version>.zip`,把里面的每个 zip 分别作为 skill 上传到 Claude 的设置里。这些 skill 只是说明,实际操作要经 MCP 工具完成,所以在装了 MCPB 包的地方才有用;浏览器里的 claude.ai 没有本机工具。需要本机工具的 skill(`opentune-lyrics-timeline` 的 Python 运行时、`opentune-beat-grid` 下载的分析器)只随插件提供。
 
 **Claude Code(首推):插件。** 插件包含 MCP 服务和指导修音流程的 skill,需要 `PATH` 上有 Node.js 22 或更新版本。在终端里运行下面两条命令一次(PowerShell 里写法相同)。`--config` 把「OpenTune executable」选项设为测试版的 `OpenTune.exe`;不写的话,可以之后在 `/config` 里设置,或者只使用你自己启动的 OpenTune。
 
@@ -128,6 +128,23 @@ claude.cmd mcp add opentune --scope user -e OPENTUNE_MCP_OPENTUNE_PATH=C:\Users\
   }
 }
 ```
+
+**Codex、Antigravity、DSH 与 WorkBuddy:插件。** 同一个插件(MCP 服务加全部四个 skill)也能装进这几个客户端。需要 `PATH` 上有 Node.js 22 或更新版本;DSH 还需要 pnpm。在终端里运行你所用客户端的那几行,一次即可:
+
+```text
+codex plugin marketplace add synchain-oss/opentune-mcp-server
+codex plugin add opentune@synchain-opentune
+```
+
+```text
+agy plugin install https://github.com/synchain-oss/opentune-mcp-server/tree/prod/plugins/opentune
+```
+
+```text
+dsh plugin --profile web add "github:synchain-oss/opentune-mcp-server#prod&path:/plugins/opentune"
+```
+
+在 WorkBuddy 里,到插件页选择 +,填 marketplace 地址 `synchain-oss/opentune-mcp-server`,再安装 `opentune`(还没有在真实的 WorkBuddy 里试过,见[它的限制](docs/install.md#workbuddy))。另外三个客户端:启动客户端之前,把环境变量 `OPENTUNE_MCP_OPENTUNE_PATH` 设为测试版的路径,或者自己启动 OpenTune。Codex 默认只把 skill 的名字给模型看,所以请在请求里点名 skill(「用 opentune-beat-grid skill」),或者打开描述。这个设置,以及不装 skill、只注册服务的做法,见 [docs/install.md](docs/install.md#codex) 和 `opentune-mcp doctor --client codex`(或 `agy`、`dsh`、`workbuddy`)的输出。
 
 **在 macOS 上**,命令去掉 `cmd /c` 包装,路径是你解压测试版的文件夹里 `OpenTune-AI.command` 的路径(这里用 `/Users/user/Apps/OpenTune-ctl/OpenTune-AI.command`):
 
@@ -176,7 +193,7 @@ OpenTune 会分析录好的人声,把它显示为音符与音高曲线,并用神
 - **导入与导出:** 打开音频文件,把片段、轨道或整个混音导出为 WAV。
 - **读取分析结果:** 音符、音高曲线、检测到的调性、分析与渲染状态,以及每个乐句的音高摘要,便于 agent 推理。也可以从伴奏或混音的 WAV 估计调性。
 - **自动修音与音符编辑:** 对指定时间范围运行 OpenTune 的 AUTO 修正;设置音符的目标音高、按音分平移、吸附到音阶、调整回调速度、颤音与漂移;设置片段的调性与移调。
-- **时间:** 把一段提前或延后,以及移动时间柄。`beat-grid` skill 会从伴奏或原曲混音测出速度与节拍网格,并据此规划整首歌的时间修改,按每批最多 64 个操作分批进行;它的分析器要经用户同意后才下载(默认模型约 85 到 90 MB)。
+- **时间:** 把一段提前或延后,以及移动时间柄。`opentune-beat-grid` skill 会从伴奏或原曲混音测出速度与节拍网格,并据此规划整首歌的时间修改,按每批最多 64 个操作分批进行;它的分析器要经用户同意后才下载(默认模型约 85 到 90 MB)。
 - **编排与轨道:** 在时间线上移动、裁剪片段,设置淡入淡出与增益;拆分、合并、删除与复制片段;静音、独奏轨道,设置轨道音量与颜色;显示隐藏轨道、复制与删除轨道。
 - **播放与窗口:** 播放、暂停、停止与跳转;设置速度、拍号与循环;选中片段与关闭对话框。
 - **工程与设置:** 保存工程、另存为新工程、打开其他工程;读取并修改 OpenTune 的全局设置(标准音高频率、混合模式、编辑方案、音频设备)。OpenTune 没有自动保存,所以 agent 每一步之后写一个副本,并在你同意时保存工程文件。做完之后 agent 可以关闭 OpenTune;与窗口的关闭按钮不同,有未保存的改动时它会拒绝关闭,除非你同意丢掉这些改动。
@@ -284,7 +301,7 @@ opentune-mcp  (本仓库,Node.js,MIT)
 - **`RUNNING_WITHOUT_API` 只做了人工核对。** 「运行着没开控制接口的官方 OpenTune」这一状态是人工验证的,没有自动化测试。
 - **源目录只读。** 不给 `path` 的导出会写在源文件旁。该目录只读时导出会报错,不会自动换目录。请指定一个可写的 `path`。
 - **首次启动需要人工操作。** 首次引导对话框需要有人回答一次([首次启动](#首次启动))。
-- **macOS 处于预发布阶段。** macOS 测试版只支持 Apple 芯片,是 ad-hoc 签名、没有经过公证的,所以第一次启动时 Gatekeeper 会要求手动放行([排障](docs/TROUBLESHOOTING.zh-CN.md#macos-first-start-blocked-by-gatekeeper))。本服务的单元测试和 stdio 冒烟测试在 CI 的 macOS runner 上运行。`beat-grid` skill(macOS universal2 分析器)与 `lyrics-timeline` skill(Python 3.10 或更新,Apple 芯片)支持 macOS;`opentune-mcp doctor` 把仅限 Windows 的 Direct3D 12 检查标为不适用。
+- **macOS 处于预发布阶段。** macOS 测试版只支持 Apple 芯片,是 ad-hoc 签名、没有经过公证的,所以第一次启动时 Gatekeeper 会要求手动放行([排障](docs/TROUBLESHOOTING.zh-CN.md#macos-first-start-blocked-by-gatekeeper))。本服务的单元测试和 stdio 冒烟测试在 CI 的 macOS runner 上运行。`opentune-beat-grid` skill(macOS universal2 分析器)与 `opentune-lyrics-timeline` skill(Python 3.10 或更新,Apple 芯片)支持 macOS;`opentune-mcp doctor` 把仅限 Windows 的 Direct3D 12 检查标为不适用。
 - **不在范围内:** 没有控制接口的官方 OpenTune 构建、Linux、VST3/ARA 插件、OpenTune 窗口本身没有的功能,以及绘制式编辑(绘制、拉伸、拆分或合并音符、逐音符 EQ、手绘曲线)。
 
 ## 与 OpenTune 的关系

@@ -22,6 +22,13 @@ which has not been verified against a real build. The package version does not c
 
 ### Added
 
+- The plugin installs in Codex, Antigravity (agy), DSH and WorkBuddy, with the same four skills as in Claude Code. New
+  manifests: `plugins/opentune/.codex-plugin/`, `.antigravity-plugin/`, `mcp_config.json`, `package.json` with
+  `.dsh-plugin/cordis.patch.yml`, and the marketplace files `.agents/plugins/marketplace.json` (Codex) and
+  `.workbuddy-plugin/marketplace.json`. Codex, Antigravity and DSH start the server with `npx -y @synchain/opentune-mcp`.
+  The WorkBuddy entry has not been tried in a running WorkBuddy. `npm run plugin:build` refuses manifests that disagree.
+- `opentune-mcp doctor --client` knows `codex`, `agy`, `dsh` and `workbuddy`. It prints how to install the plugin, and then how to
+  register the server alone. See `docs/install.md` and `docs/TROUBLESHOOTING.md` (both languages).
 - Every release says which OpenTune build it goes with. `compatibility.json` (new, at the root) is the one record, a
   list per server version of the OpenTune builds it was checked with (test build tags, upstream commits, official
   releases), each marked verified or "listed, not yet verified against a real build". From it are generated the version
@@ -64,6 +71,14 @@ which has not been verified against a real build. The package version does not c
 
 ### Changed
 
+- The skills no longer depend on one client. They are renamed to `opentune-tuning-workflow`, `opentune-check-results`,
+  `opentune-beat-grid` and `opentune-lyrics-timeline`, because some clients show a skill without the name of its plugin;
+  in Claude Code the commands are now `/opentune:opentune-…`. Script paths are relative to the folder of the skill, the
+  commands work in PowerShell, cmd, bash and zsh, and the scripts take `--home`. Without it, the analyzer and the models
+  go to `~/.opentune-mcp/`, shared by all clients; an earlier install in the data folder of the Claude Code plugin is
+  found and used, unless `OPENTUNE_LYRICS_HOME` or `OPENTUNE_BEATS_HOME` names another folder: these now come first. No skill is longer than what Antigravity loads (24,000 bytes).
+- The skills are stricter where small models guessed: a word of the lyrics is never found by counting notes, and without
+  a timeline the agent asks for a time range.
 - The media folder of a project file is `<file name without extension>_Media` beside the target `.otproj`, instead of
   one `Project_Media` folder that all the project files of a directory shared. OpenTune writes the media files again at
   every save, through a temporary file, so no file stays half written. Save, Save As and `project.saveCopy` all follow

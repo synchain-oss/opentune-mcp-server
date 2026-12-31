@@ -1,0 +1,28 @@
+Codex, recommended: the plugin, which brings the MCP server and the skills. Run this once in a terminal.
+
+  codex plugin marketplace add synchain-oss/opentune-mcp-server
+  codex plugin add opentune@synchain-opentune
+
+The plugin takes the path of the OpenTune executable from the environment variable OPENTUNE_MCP_OPENTUNE_PATH
+(set it for your user, then restart Codex). Without it, start OpenTune yourself first.
+
+Codex shows the model only the names of the skills, so a small model may not use them by itself. Name the skill
+in your request ("use the opentune-beat-grid skill"), or let Codex show the descriptions of all skills as well:
+
+  codex features disable omit_skill_descriptions
+
+Advanced: only the server, without the skills. Add this to ~/.codex/config.toml instead of installing the plugin.
+
+  [mcp_servers.opentune]
+  command = "npx"
+  args = ["-y", "@synchain/opentune-mcp"]
+  startup_timeout_sec = 120
+  tool_timeout_sec = 600
+
+  [mcp_servers.opentune.env]
+  OPENTUNE_MCP_OPENTUNE_PATH = "<absolute path of the OpenTune executable>"
+
+Replace <absolute path of the OpenTune executable> with the real path (OPENTUNE_MCP_OPENTUNE_PATH is not set in this shell), or
+leave the setting out to use only an OpenTune you have already started.
+
+Nothing was written; this command only prints.

@@ -426,6 +426,21 @@ The test build needs macOS 13.3 or later on Apple silicon, and the official Open
 - `-e` (`--env`) takes any number of values, so a name written after it is read as one more variable. The name
   (`opentune`) must come first, as the printed command has it.
 
+## Skills in Codex, Antigravity and DSH
+
+- **Codex answers without the skill.** By default Codex shows the model only the names of the skills. Name the skill in the
+  request (`$opentune-beat-grid`), or run `codex features disable omit_skill_descriptions` once.
+- **OpenTune closes when Codex closes.** Codex ends the programs that its MCP servers started. Start OpenTune yourself and let
+  the agent connect to it.
+- **`dsh plugin` fails because pnpm is missing.** DSH installs plugins with pnpm: run `npm install -g pnpm`, open a new
+  terminal and try again. If the message says that a profile bundle cannot be resolved, check that the address is in
+  quotation marks and ends with `&path:/plugins/opentune`.
+- **The agent cannot start OpenTune** (`NOT_INSTALLED`). These clients pass the path on from the environment. Set
+  `OPENTUNE_MCP_OPENTUNE_PATH` for your user, then restart the client and the terminal it runs in.
+- **A skill says that its analyzer or its models are not installed** although you installed them before. They are kept in
+  `~/.opentune-mcp/beat-grid` and `~/.opentune-mcp/lyrics-timeline`. If yours are somewhere else, tell the agent the folder; the
+  scripts take it as `--home`.
+
 ## First launch dialog
 
 The first time OpenTune starts with a fresh data folder it shows a one-time welcome (onboarding) dialog. A person has to

@@ -1,0 +1,30 @@
+WorkBuddy, recommended: the plugin, which brings the MCP server and the skills. On the plugin page choose +,
+enter the marketplace address synchain-oss/opentune-mcp-server, and install opentune from it.
+
+Start OpenTune yourself before you ask for something, unless the settings of the plugin let you enter the path
+of the OpenTune executable.
+
+Advanced: only the server, without the skills. Put this in ~/.workbuddy/mcp.json, then trust the server when
+WorkBuddy asks.
+
+{
+  "mcpServers": {
+    "opentune": {
+      "command": "cmd",
+      "args": [
+        "/c",
+        "npx",
+        "-y",
+        "@synchain/opentune-mcp"
+      ],
+      "env": {
+        "OPENTUNE_MCP_OPENTUNE_PATH": "~\\Apps\\OpenTune\\OpenTune.exe"
+      }
+    }
+  }
+}
+
+Paths are shown with ~ for your home directory, but neither a JSON configuration file nor every shell expands
+~, so write the full path there, or run this command again with --full-paths.
+
+Nothing was written; this command only prints.

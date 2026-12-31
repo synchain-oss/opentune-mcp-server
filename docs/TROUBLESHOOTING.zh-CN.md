@@ -246,6 +246,14 @@ macOS 测试版是 ad-hoc 签名、没有经过公证(notarize)的,所以 Gateke
 - 在 PowerShell 里,`claude` 会解析为 npm 生成的 `claude.ps1`,PowerShell 会在程序看到之前吞掉单独的 `--`,于是要注册的命令就丢了。改用 `claude.cmd mcp add …`,`opentune-mcp doctor --client claude-code` 在 Windows 上打印的就是这种写法。在 cmd 以及 macOS、Linux 上,`claude` 可以直接用。
 - `-e`(`--env`)可以接任意多个值,写在它后面的名字会被当成又一个变量。名字(`opentune`)必须放在前面,打印出的命令就是这样写的。
 
+## Skills in Codex, Antigravity and DSH
+
+- **Codex 不用 skill 就直接回答。** Codex 默认只把 skill 的名字给模型看。请在请求里点名 skill(`$opentune-beat-grid`),或者运行一次 `codex features disable omit_skill_descriptions`。
+- **Codex 一关,OpenTune 也关了。** Codex 会结束它的 MCP 服务启动的程序。请自己启动 OpenTune,让 agent 连上去。
+- **`dsh plugin` 因为没有 pnpm 而失败。** DSH 用 pnpm 安装插件:运行 `npm install -g pnpm`,打开新的终端再试。如果提示无法解析 profile bundle,请检查地址有没有加引号,结尾是不是 `&path:/plugins/opentune`。
+- **agent 启动不了 OpenTune**(`NOT_INSTALLED`)。这几个客户端从环境变量里取路径。请为你的用户设置 `OPENTUNE_MCP_OPENTUNE_PATH`,再重启客户端和它所在的终端。
+- **skill 说分析器或模型没装**,可你以前装过。它们放在 `~/.opentune-mcp/beat-grid` 和 `~/.opentune-mcp/lyrics-timeline`。如果你的在别处,把文件夹告诉 agent;脚本用 `--home` 接收它。
+
 ## First launch dialog
 
 OpenTune 在全新数据文件夹下首次启动时,会弹出一次性的首次引导(onboarding)对话框。需要有人在 OpenTune 窗口里回答一次。它(或任何其他模态对话框)开着时,所有写操作都会失败,返回 [BUSY](#error-busy),原因 `modal_open`。`opentune_get_settings` 会报告首次引导是否已经显示过。`opentune_get_status` 与 `opentune_launch` 在实例能报告窗口状态时会读一次窗口,并在结果里加上 `blockedBy`(`kind` 为 `onboarding` 或 `dialog`,另有一句提示),摘要会说明在对话框关闭之前写操作都会被拒绝,而不是说一切就绪。请让用户回答该对话框,然后重试。`opentune_manage_ui` 也能像按 Esc 一样把它关掉:首次引导覆盖层用 `dismiss_onboarding`(它同时把首次引导标记为已显示,这是撤销不了的全局设置,所以要先告诉用户 OpenTune 正显示欢迎页,用户同意后再关),其他对话框用 `dismiss_dialogs`。服务从不按对话框里的按钮。读不到窗口状态时,`blockedBy` 为 null,原因 `unavailable` 写在 `nullReasons` 里,状态仍按就绪报告。实例没有 `ui.bridge` 能力时根本无法报告窗口状态:`blockedBy` 同样为 null,原因为 `capability_missing`,这并不表示没有对话框开着。
