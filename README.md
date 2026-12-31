@@ -11,7 +11,7 @@
 > Tell your AI agent in plain words what to fix in a vocal, and it makes the edit in OpenTune and reports what it changed.
 
 <p align="center"><img src="docs/images/readme/overview-en.webp" alt="A request in plain words to fix only the notes that are more than 30 cents off, the three tool calls it leads to, a redrawn OpenTune window with 5 of 10 notes corrected, and a result receipt with the cents before and after." width="820"></p>
-<p align="center"><sub>Illustration: one plain-language request, the tool calls it leads to, and the receipt that lists each changed note in cents. The window is redrawn and the values are examples.</sub></p>
+<p align="center"><sub>Illustration: one plain-language request, the tool calls it leads to, and a receipt with each changed note in cents. The receipt combines the result of the edit with a pitch analysis before and after it. The window is redrawn and the values are examples.</sub></p>
 
 Tuning a vocal by hand means finding and correcting notes one by one. With OpenTune MCP Server you say what you want, for example "Pull the out-of-tune notes of the second phrase into tune" or "Raise the whole vocal by 2 semitones, then export it". Your AI agent, for example in Claude Code, Claude Desktop or Cursor, does the steps in [OpenTune](https://github.com/YuFeng926/OpenTune), the open-source AI vocal pitch-correction app, and tells you what each step changed.
 
@@ -27,8 +27,8 @@ OpenTune MCP Server is an open-source project led by [Synchain](https://www.sync
 
 - **Ask in plain words.** "Move the second vocal 0.5 seconds later and fade it in." The agent finds the clip and makes the edit.
 - **Fix only what is off.** "Pull back only the notes that are more than 30 cents off and leave the rest alone."
-- **Numbers for every change.** The pitch of each note is measured in cents before and after, so you see which notes moved and by how much.
-- **Preview first.** Note edits, auto-tune and most arrangement edits can run as a preview that predicts the change without applying it. Timing edits and copying a clip have no preview.
+- **See what changed.** Every result lists what changed, with the values before and after where there are any. For pitch, the agent can also check how many cents each note is off before and after a correction. The number after a correction comes from the corrected pitch curve, not from the rendered audio.
+- **Preview first.** Note edits, auto-tune and most arrangement edits can run as a preview that predicts the change without applying it. Other changes have no preview, for example timing edits, the key or pitch shift of a clip, track settings and copying a clip.
 - **You decide the risky steps.** The server instructs the agent to ask for your agreement before a step that destroys something or cannot be undone, and you can also set your AI client to ask before it runs those tools. Every result says whether the change can be undone and, where there is a way, how to go back.
 - **The server stays on your computer.** It talks to OpenTune on the same machine and opens no network port of its own. Your AI client may still send the conversation and the tool results to its provider.
 
@@ -41,7 +41,7 @@ The server does not judge how a vocal sounds, and the agent cannot hear. You jud
 3. **Read the result.** The change is made in OpenTune. The result lists what changed, in numbers, and whether it can be undone.
 
 <p align="center"><img src="docs/images/readme/request-to-receipt-en.gif" alt="Animated illustration: a request is typed, the pitch is analysed, a preview is shown, the user says yes, five notes move and a result receipt appears." width="820"></p>
-<p align="center"><sub>Illustration, not a recording: analyse, preview, ask, apply, then report what changed.</sub></p>
+<p align="center"><sub>Illustration, not a recording: analyse, preview, ask, apply, then report what changed. The report combines the result of the edit with a pitch analysis before and after it.</sub></p>
 
 ## Status
 
