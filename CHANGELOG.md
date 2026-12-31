@@ -34,6 +34,8 @@ which has not been verified against a real build. The package version does not c
   when its comparison is not sure, and `timing-plan` warns (`FEW_ONSETS`) when it compared fewer than 8 onsets. `opentune-tuning-workflow` and
   `opentune-lyrics-timeline` create the notes of the wanted word only, then change them. Found by running small models on a real
   OpenTune.
+- The description of `opentune_get_notes` names the skill `opentune-beat-grid`, its new name. See
+  `docs/contract-changes/20261231-get-notes-skill-name.md`.
 - `compatibility.json` can name the platforms a build was checked on (`verifiedOn`). This version was run against
   `synchain-test/v1.8.0-ctl.3` on Windows x64 only: the documents say so, and on macOS `opentune_get_status` and the doctor report that
   build as listed, not as tested.

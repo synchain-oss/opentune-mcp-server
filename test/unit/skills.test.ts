@@ -145,6 +145,21 @@ describe.each(SKILL_DIRS)('skill %s pre-approves no tools', (name) => {
   });
 });
 
+describe('skills named by the server', () => {
+  // What a model reads from the server: the tool catalog and the instructions (the golden files equal the registry).
+  const GOLDEN = path.resolve(import.meta.dirname, '../golden');
+  const namedIn = (file: string): string[] =>
+    [...readFileSync(path.join(GOLDEN, file), 'utf8').matchAll(/([a-z0-9]+(?:-[a-z0-9]+)+) skill\b/g)].map(
+      (m) => m[1] ?? '',
+    );
+
+  it('exist under that name', () => {
+    const named = [...namedIn('tools-list.json'), ...namedIn('instructions.txt')];
+    expect(named).toContain('opentune-beat-grid'); // the search finds the names
+    expect(named.filter((name) => !SKILL_DIRS.includes(name))).toEqual([]);
+  });
+});
+
 describe('the allowed-tools check', () => {
   // Without these the check above could be loosened to the plain key without any test turning red.
   it.each([
