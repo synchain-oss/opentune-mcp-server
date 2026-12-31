@@ -14,8 +14,8 @@ sends to OpenTune; the specification, its mock and the text of the results do. A
 media folder to show up in real results.
 
 The control API was merged into upstream OpenTune on 2026-11-16 (YuFeng926/OpenTune#52). It is off by default (CMake
-option `OPENTUNE_ENABLE_CONTROL_API`) and no official release includes it yet (the latest is 1.8.2), so a build that has it is still
-unofficial. The fork is no longer maintained and publishes no new test builds; the existing ones stay. The OTCP
+option `OPENTUNE_ENABLE_CONTROL_API`) and the official releases come without it (the source of 1.8.3 and 1.8.4, the latest, contains it), so a build that has it is still
+unofficial. Since 2026-12-12 upstream speaks protocol 2 (1.8.4 and later source); this server accepts only protocol 1. The fork is no longer maintained and publishes no new test builds; the existing ones stay. The OTCP
 specification in `spec/otcp/v1/` is now `1.1.0` (not released, no tag): it also describes the behaviour of the merged code,
 which has not been verified against a real build. The package version does not change. The record of the change is
 `docs/contract-changes/20261116-upstream-merged.md`.
