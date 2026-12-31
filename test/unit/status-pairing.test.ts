@@ -289,6 +289,18 @@ describe('opentune-mcp doctor: OT_BUILD_PAIRING', () => {
     expect(result?.message).not.toContain('one of the builds this version was checked with');
   });
 
+  it('does not call a build checked on a platform where nobody checked it', async () => {
+    // The default folder of macOS below the temporary home folder: an override would have to be a path of the host.
+    const deps = { ...setup(), platform: 'darwin' as const, env: {} };
+    const discovery = path.join(deps.home, 'Library', 'Application Support', 'OpenTune', 'control', 'instances');
+    mkdirSync(discovery, { recursive: true });
+    announce({ discovery }, 301, CTL3);
+    const result = await check(deps);
+    expect(result?.status).toBe('pass');
+    expect(result?.message).toContain('not yet verified against a real build on this platform');
+    expect(result?.message).not.toContain('one of the builds this version was checked with');
+  });
+
   it('warns, never fails, for a build that is not listed, and points to COMPATIBILITY', async () => {
     const deps = setup();
     announce(deps, 303, OTHER);

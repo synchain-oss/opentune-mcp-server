@@ -169,6 +169,13 @@ describe('the files of the other clients', () => {
     ['a DSH script', (s) => (s.clients.dshPackage.scripts = { postinstall: 'x' }), 'must not have scripts'],
     ['the DSH patch file', (s) => (s.clients.dshPackage.dsh = {}), 'dsh.bundle.patch must name'],
     ['the DSH package name', (s) => (s.clients.dshPackage.name = 'x'), "must contain 'x/package.json'"],
+    ['the DSH skills folder', (s) => (s.dshPatch = s.dshPatch.replace(", 'skills')", ", 'skill')")), "')), 'skills')"],
+    ['the DSH files', (s) => (s.clients.dshPackage.files = ['.dsh-plugin']), 'files must be .dsh-plugin and skills'],
+    [
+      'the DSH variable',
+      (s) => (s.dshPatch = s.dshPatch.replace(/^ +OPENTUNE_MCP_OPENTUNE_PATH: .*$/m, '')),
+      'OPENTUNE_MCP_OPENTUNE_PATH: !!js',
+    ],
     ['the DSH command', (s) => (s.dshPatch = s.dshPatch.replace('npx', 'node')), 'must contain command: npx'],
     ['the DSH timeout', (s) => (s.dshPatch = s.dshPatch.replace('600000', '60000')), 'toolCallTimeoutMs: 600000'],
     [

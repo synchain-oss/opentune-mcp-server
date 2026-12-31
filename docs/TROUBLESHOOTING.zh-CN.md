@@ -196,7 +196,7 @@ OpenTune 宣告运行中实例的目录必须可读。在带控制接口的 Open
 
 ### Doctor OT_BUILD_PAIRING
 
-把正在运行的 OpenTune 与本版本服务检查过的构建对照(`compatibility.json` 里本服务版本自己的那条记录,版本尚未发布时用 `unreleased` 那条,即 [COMPATIBILITY.md](COMPATIBILITY.md#which-opentune-build-goes-with-which-server)(英文)里的表)。它像 `OT_DISCOVERY_DIR` 一样读取发现文件,所以崩溃的 OpenTune 留下的文件也会列出来;它不启动任何东西。`pass` 且写着 "Not checked" 表示还没有带控制接口的 OpenTune 宣告自己:请先启动它再运行 doctor。每个实例一行,给出该构建报告的版本、提交、标签和发行标签(只显示可打印 ASCII,过长会截断),并说明它是检查过的构建之一、已列出但尚未验证(两者都是 `pass`),还是不在清单里或既没有提交也没有标签(`warn`)。警告不是错误:服务照常与该构建工作,每个工具读的都是构建自己报告的内容。如果出现说不通的失败,请改用清单里的构建;如何识别一个构建见 [Checking the build you run](COMPATIBILITY.md#checking-the-build-you-run)(英文)。
+把正在运行的 OpenTune 与本版本服务检查过的构建对照(`compatibility.json` 里本服务版本自己的那条记录,版本尚未发布时用 `unreleased` 那条,即 [COMPATIBILITY.md](COMPATIBILITY.md#which-opentune-build-goes-with-which-server)(英文)里的表)。它像 `OT_DISCOVERY_DIR` 一样读取发现文件,所以崩溃的 OpenTune 留下的文件也会列出来;它不启动任何东西。`pass` 且写着 "Not checked" 表示还没有带控制接口的 OpenTune 宣告自己:请先启动它再运行 doctor。每个实例一行,给出该构建报告的版本、提交、标签和发行标签(只显示可打印 ASCII,过长会截断),并说明它是检查过的构建之一、已列出但尚未在本平台验证(两者都是 `pass`),还是不在清单里或既没有提交也没有标签(`warn`)。警告不是错误:服务照常与该构建工作,每个工具读的都是构建自己报告的内容。如果出现说不通的失败,请改用清单里的构建;如何识别一个构建见 [Checking the build you run](COMPATIBILITY.md#checking-the-build-you-run)(英文)。
 
 ### Doctor OT_OPENTUNE_PATH
 

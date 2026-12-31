@@ -314,7 +314,7 @@ Compares the OpenTune that is running with the builds this version of the server
 discovery files, like `OT_DISCOVERY_DIR`, so a file left behind by an OpenTune that crashed is listed too, and it starts
 nothing. `pass` with "Not checked" means that no OpenTune with the control API has announced itself: start it and run the
 doctor again. A line per instance gives the version, the commit, the tag and the label that the build reports (printable
-ASCII, cut short), and says whether it is one of the builds that were checked, or listed and not yet verified (both
+ASCII, cut short), and says whether it is one of the builds that were checked, or listed and not yet verified on this platform (both
 `pass`), or not in the list or without a commit and a tag (`warn`). A warning is not an error: the server keeps working
 with that build, and each tool reads what the build says. If something fails in a way that makes no sense, use a build
 from the list; how a build is recognised is in

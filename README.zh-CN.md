@@ -129,7 +129,7 @@ claude.cmd mcp add opentune --scope user -e OPENTUNE_MCP_OPENTUNE_PATH=C:\Users\
 }
 ```
 
-**Codex、Antigravity 与 DSH:插件。** 同一个插件(MCP 服务加全部四个 skill)也能装进这几个客户端。需要 `PATH` 上有 Node.js 22 或更新版本;DSH 还需要 pnpm。在终端里运行你所用客户端的那几行,一次即可:
+**Codex、Antigravity 与 DSH:插件。** 同一个插件(MCP 服务加全部四个 skill)也能装进这几个客户端。需要 `PATH` 上有 Node.js 22 或更新版本;DSH 还需要 pnpm。这些步骤和下面 WorkBuddy 的步骤都要用 0.2.0 之后的第一个版本,用 0.2.0 做不成。在终端里运行你所用客户端的那几行,一次即可:
 
 ```text
 codex plugin marketplace add synchain-oss/opentune-mcp-server
@@ -147,9 +147,9 @@ agy plugin install https://github.com/synchain-oss/opentune-mcp-server/tree/prod
 dsh plugin --profile web add "github:synchain-oss/opentune-mcp-server#prod&path:/plugins/opentune"
 ```
 
-启动客户端之前,把环境变量 `OPENTUNE_MCP_OPENTUNE_PATH` 设为测试版的路径,或者自己启动 OpenTune。各客户端的更多说明,以及不装 skill、只注册服务的做法,见 [docs/install.md](docs/install.md#codex) 和 `opentune-mcp doctor --client codex`(或 `agy`、`dsh`、`workbuddy`)的输出。
+启动客户端之前,把环境变量 `OPENTUNE_MCP_OPENTUNE_PATH` 设为测试版的路径,或者自己启动 OpenTune。**用 Codex 时请始终自己启动 OpenTune:** Codex 退出时会一起关掉由 agent 启动的 OpenTune,没保存的内容就丢了。各客户端的更多说明,以及不装 skill、只注册服务的做法,见 [docs/install.md](docs/install.md#codex) 和 `npx -y @synchain/opentune-mcp doctor --client codex`(或 `agy`、`dsh`、`workbuddy`)的输出。
 
-**WorkBuddy:先加服务,再加 skill。** 把 `opentune-mcp doctor --client workbuddy` 打印的 JSON 填进「连接器 → 自定义连接器」里的**添加 MCP**,在 `opentune` 那一行点**信任**;如果列表里没有出现,就完全退出 WorkBuddy 再打开。然后解压 [`opentune-plugin.zip`](https://github.com/synchain-oss/opentune-mcp-server/releases/latest),把其中 `skills` 文件夹里的四个文件夹复制到 `~/.workbuddy-ai/skills`(国内版是 `~/.workbuddy/skills`)。细节,以及有插件页的账号可用的更短做法,见 [docs/install.md](docs/install.md#workbuddy)。
+**WorkBuddy:先加服务,再加 skill。** 在终端里运行 `npx -y @synchain/opentune-mcp doctor --client workbuddy --full-paths`,把它打印的 JSON 填进「连接器 → 自定义连接器」里的**添加 MCP**,在 `opentune` 那一行点**信任**;如果列表里没有出现,就完全退出 WorkBuddy 再打开。然后解压 [`opentune-plugin.zip`](https://github.com/synchain-oss/opentune-mcp-server/releases/latest),把其中 `skills` 文件夹里的四个文件夹复制到 `~/.workbuddy-ai/skills`(国内版是 `~/.workbuddy/skills`)。细节,以及有插件页的账号可用的更短做法,见 [docs/install.md](docs/install.md#workbuddy)。
 
 **在 macOS 上**,命令去掉 `cmd /c` 包装,路径是你解压测试版的文件夹里 `OpenTune-AI.command` 的路径(这里用 `/Users/user/Apps/OpenTune-ctl/OpenTune-AI.command`):
 
@@ -344,7 +344,7 @@ OpenTune 采用 AGPL-3.0 许可证,不属于本仓库。OpenTune 使用的模型
 ## Synchain 的其他项目
 
 - [synchain.cn](https://www.synchain.cn/zh):Synchain 官网
-- [synchain-oss/opentune-beats](https://github.com/synchain-oss/opentune-beats):OpenTune Beats,`beat-grid` skill 运行的节拍与速度分析工具
+- [synchain-oss/opentune-beats](https://github.com/synchain-oss/opentune-beats):OpenTune Beats,`opentune-beat-grid` skill 运行的节拍与速度分析工具
 - [synchain-oss/OpenTune](https://github.com/synchain-oss/OpenTune):我们的 OpenTune fork,控制接口最初在其中开发;已归档,测试版仍保留在那里
 - [synchain-oss/synchain-cli](https://github.com/synchain-oss/synchain-cli):`@synchain/cli`,Synchain 命令行客户端
 - [synchain-oss/synchain-bridge](https://github.com/synchain-oss/synchain-bridge):音频插件(VST3/AU),把 DAW 音频推送给远程协作者

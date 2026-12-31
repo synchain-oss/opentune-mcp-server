@@ -150,12 +150,12 @@ The version alone never identifies a build: every test build reports `1.8.0`, an
 releases reports the version of the next one. A build made from a git checkout reports its commit; one made from a
 source archive reports a commit of 40 zeros and no tag, so it cannot be recognised.
 
-| `pairing.status`      | What it says                                                               | Warning                                                    |
-| --------------------- | -------------------------------------------------------------------------- | ---------------------------------------------------------- |
-| `tested`              | Listed, and this version of the server was run against a real build of it. | No.                                                        |
-| `listed_not_verified` | Listed, but not yet verified against a real build (the column "Verified"). | No; the result says so.                                    |
-| `not_listed`          | The build reports a commit or a tag that is not in the list.               | Yes: `BUILD_NOT_LISTED`; `OT_BUILD_PAIRING` is `warn`.     |
-| `unidentified`        | The build reports neither a commit nor a tag, so it cannot be compared.    | Yes: `BUILD_NOT_IDENTIFIED`; `OT_BUILD_PAIRING` is `warn`. |
+| `pairing.status`      | What it says                                                                                                                   | Warning                                                    |
+| --------------------- | ------------------------------------------------------------------------------------------------------------------------------ | ---------------------------------------------------------- |
+| `tested`              | Listed, and this version of the server was run against a real build of it on the platform you use.                             | No.                                                        |
+| `listed_not_verified` | Listed, but not yet verified against a real build on the platform you use (the column "Verified" names the platforms, if any). | No; the result says so.                                    |
+| `not_listed`          | The build reports a commit or a tag that is not in the list.                                                                   | Yes: `BUILD_NOT_LISTED`; `OT_BUILD_PAIRING` is `warn`.     |
+| `unidentified`        | The build reports neither a commit nor a tag, so it cannot be compared.                                                        | Yes: `BUILD_NOT_IDENTIFIED`; `OT_BUILD_PAIRING` is `warn`. |
 
 It is a warning and never a refusal: the state stays `READY`, every tool works, and each tool reads what the build says
 instead of guessing from a version. The warning is there so that a failure that makes no sense can be traced to the

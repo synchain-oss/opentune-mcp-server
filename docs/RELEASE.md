@@ -47,7 +47,9 @@ Every file comes with a `.sha256` file, and the release notes list the same dige
    `package.json`) to the same value, and add the release to `CHANGELOG.md`. Name the
    OpenTune builds of the release in `compatibility.json` (see [Which OpenTune build goes with this
    release](#which-opentune-build-goes-with-this-release)). Update the version in the hand-written text of `README.md` and
-   `README.zh-CN.md`: the "State" line at the top, the first paragraph under "Status" and the "Early release" box. The
+   `README.zh-CN.md`: the "State" line at the top, the first paragraph under "Status" and the "Early release" box. In the
+   release after 0.2.0, also remove the sentences that say the steps for Codex, Antigravity, DSH and WorkBuddy do not work
+   with 0.2.0 (both READMEs and `docs/install.md`). The
    READMEs are part of the npm package. Run `npm run gates`.
 2. Promote the change to `dev` and then to `prod` as usual, through reviewed pull requests.
 3. Optional dry run: start `release.yml` by hand (`workflow_dispatch`) on the branch. It runs the full CI, builds the

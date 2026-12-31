@@ -113,6 +113,9 @@ function codexLines(entry: ServerEntry): string[] {
     'often works without them. The command changes a setting of Codex: it shows the descriptions of all your skills. If',
     'you leave it out, name the skill in every request ("use the opentune-beat-grid skill").',
     '',
+    'Start OpenTune yourself before you use it. When Codex exits, it closes an OpenTune that the agent started, and',
+    'unsaved work in it is lost.',
+    '',
     'Advanced: only the server, without the skills. Add this to ~/.codex/config.toml instead of installing the plugin.',
     '',
     // A JSON string is also a valid TOML basic string.

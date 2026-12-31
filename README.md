@@ -129,7 +129,7 @@ claude.cmd mcp add opentune --scope user -e OPENTUNE_MCP_OPENTUNE_PATH=C:\Users\
 }
 ```
 
-**Codex, Antigravity and DSH: the plugin.** The same plugin, with the MCP server and all four skills, installs in these clients too. It needs Node.js 22 or later on `PATH`; DSH also needs pnpm. Run the lines of your client once in a terminal:
+**Codex, Antigravity and DSH: the plugin.** The same plugin, with the MCP server and all four skills, installs in these clients too. It needs Node.js 22 or later on `PATH`; DSH also needs pnpm. These steps, and those for WorkBuddy below, need the first release after 0.2.0; with 0.2.0 they do not work. Run the lines of your client once in a terminal:
 
 ```text
 codex plugin marketplace add synchain-oss/opentune-mcp-server
@@ -147,9 +147,9 @@ agy plugin install https://github.com/synchain-oss/opentune-mcp-server/tree/prod
 dsh plugin --profile web add "github:synchain-oss/opentune-mcp-server#prod&path:/plugins/opentune"
 ```
 
-Set the environment variable `OPENTUNE_MCP_OPENTUNE_PATH` to the path of your test build before you start the client, or start OpenTune yourself. More about each client, and how to register the server without the skills, is in [docs/install.md](docs/install.md#codex) and in the output of `opentune-mcp doctor --client codex` (or `agy`, `dsh`, `workbuddy`).
+Set the environment variable `OPENTUNE_MCP_OPENTUNE_PATH` to the path of your test build before you start the client, or start OpenTune yourself. **In Codex, always start OpenTune yourself:** when Codex exits it closes an OpenTune that the agent started, and unsaved work is lost. More about each client, and how to register the server without the skills, is in [docs/install.md](docs/install.md#codex) and in the output of `npx -y @synchain/opentune-mcp doctor --client codex` (or `agy`, `dsh`, `workbuddy`).
 
-**WorkBuddy: the server and the skills, one after the other.** Paste the JSON that `opentune-mcp doctor --client workbuddy` prints into **Add MCP** (Connectors, custom connectors), press **Trust** at `opentune`, and quit WorkBuddy completely and start it again if the server does not show. Then unpack [`opentune-plugin.zip`](https://github.com/synchain-oss/opentune-mcp-server/releases/latest) and copy the four folders in its `skills` folder into `~/.workbuddy-ai/skills` (the edition for China: `~/.workbuddy/skills`). Details, and the shorter way for accounts that have a plugin page: [docs/install.md](docs/install.md#workbuddy).
+**WorkBuddy: the server and the skills, one after the other.** Run `npx -y @synchain/opentune-mcp doctor --client workbuddy --full-paths` in a terminal, and paste the JSON it prints into **Add MCP** (Connectors, custom connectors), press **Trust** at `opentune`, and quit WorkBuddy completely and start it again if the server does not show. Then unpack [`opentune-plugin.zip`](https://github.com/synchain-oss/opentune-mcp-server/releases/latest) and copy the four folders in its `skills` folder into `~/.workbuddy-ai/skills` (the edition for China: `~/.workbuddy/skills`). Details, and the shorter way for accounts that have a plugin page: [docs/install.md](docs/install.md#workbuddy).
 
 **On macOS** the commands drop the `cmd /c` wrapper, and the path is that of `OpenTune-AI.command` in the folder where you unpacked the test build (`/Users/user/Apps/OpenTune-ctl/OpenTune-AI.command` here):
 
@@ -344,7 +344,7 @@ OpenTune is licensed under AGPL-3.0 and is not part of this repository. The mode
 ## More from Synchain
 
 - [synchain.ca](https://www.synchain.ca/): the Synchain website
-- [synchain-oss/opentune-beats](https://github.com/synchain-oss/opentune-beats): OpenTune Beats, the beat and tempo analyzer that the `beat-grid` skill runs
+- [synchain-oss/opentune-beats](https://github.com/synchain-oss/opentune-beats): OpenTune Beats, the beat and tempo analyzer that the `opentune-beat-grid` skill runs
 - [synchain-oss/OpenTune](https://github.com/synchain-oss/OpenTune): our fork of OpenTune, where the control API was first developed; it is archived and keeps the test builds
 - [synchain-oss/synchain-cli](https://github.com/synchain-oss/synchain-cli): `@synchain/cli`, the Synchain command-line client
 - [synchain-oss/synchain-bridge](https://github.com/synchain-oss/synchain-bridge): audio plugin (VST3/AU) that streams DAW audio to remote collaborators

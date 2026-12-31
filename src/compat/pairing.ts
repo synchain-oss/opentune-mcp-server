@@ -137,7 +137,8 @@ const URL_ANCHOR = 'checking-the-build-you-run';
 export const PAIRING_TEXT: Readonly<Record<PairingStatus, string>> = {
   tested: 'This OpenTune build is one of the builds this version of the server was checked with.',
   listed_not_verified:
-    'This OpenTune build is listed for this version of the server, but it has not been verified against a real build yet.',
+    'This OpenTune build is listed for this version of the server, but this version has not been verified against a ' +
+    'real build of it on this platform yet.',
   not_listed:
     'This OpenTune build is not in the list of builds this version of the server was checked with. It may still work, ' +
     'because the server reads what each result says, but nobody has checked it.',

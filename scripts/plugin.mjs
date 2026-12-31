@@ -178,9 +178,13 @@ export function checkClientSources({ pkg, plugin, clients, dshPatch }) {
   }
   if (`${PLUGIN_DIR}/${String(dshPackage.dsh?.bundle?.patch).replace(/^\.\//, '')}` !== DSH_PATCH)
     problems.push(`${file.dshPackage}: dsh.bundle.patch must name ${DSH_PATCH}`);
+  if (!same(dshPackage.files, ['.dsh-plugin', 'skills']))
+    problems.push(`${file.dshPackage}: files must be .dsh-plugin and skills`);
   const patch = dshPatch.replaceAll('"', "'"); // the formatter chooses the quotes
   for (const text of [
-    `'${dshPackage.name}/package.json'`,
+    `'${dshPackage.name}/package.json')), 'skills')`,
+    // The whole assignment: the name alone is also in the comment at the top of the file.
+    ...Object.keys(SERVER_ENV).map((key) => `${key}: !!js process.env.${key}`),
     'command: npx',
     `args: ['${NPX_ARGS.join("', '")}']`,
     `toolCallTimeoutMs: ${String(TOOL_TIMEOUT_SEC * 1000)}`,

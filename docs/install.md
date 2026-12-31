@@ -59,13 +59,16 @@ Run `opentune-mcp doctor --client cursor` and put the printed JSON into `~/.curs
 
 ## The plugin in Codex, Antigravity, DSH and WorkBuddy
 
+These steps need the first release after 0.2.0; with 0.2.0 they do not work.
+
 One folder, `plugins/opentune`, is the plugin for every client: the four skills are shared, and each client has a small
-manifest of its own that starts the MCP server. What is the same everywhere:
+manifest of its own that starts the MCP server. In the commands below, `opentune-mcp` is the server's own command. When you
+did not install it with npm, write `npx -y @synchain/opentune-mcp` instead. What is the same everywhere:
 
 - **Requirements.** Node.js 22 or later on the `PATH` of the client. In Codex, Antigravity and DSH the server comes from npm
   (`npx -y @synchain/opentune-mcp`), so the first start downloads it. The same holds for the JSON for WorkBuddy; the package for
   its plugin page contains the server.
-- **The OpenTune executable.** In WorkBuddy its path is in the JSON. Codex, Antigravity and DSH have no settings form for it. Set the environment variable
+- **The OpenTune executable.** In WorkBuddy its path is in the JSON of Add MCP. Codex, Antigravity and DSH have no settings form for it. Set the environment variable
   `OPENTUNE_MCP_OPENTUNE_PATH` for your user (Windows: `setx OPENTUNE_MCP_OPENTUNE_PATH "C:\Users\user\Apps\OpenTune\OpenTune.exe"`)
   and restart the client and its terminal, or start OpenTune yourself. Without the variable the agent can use an OpenTune
   that runs, but cannot start one.
@@ -93,7 +96,7 @@ codex features disable omit_skill_descriptions
   launched included. Unsaved work in it is lost.
 - **Downloads.** The default sandbox gives commands no network and lets them write only in the workspace, so Codex asks for
   your approval when a skill installs its analyzer or its models.
-- Without the skills: `opentune-mcp doctor --client codex` prints the block for `~/.codex/config.toml`. Keep
+- Without the skills: `opentune-mcp doctor --client codex --full-paths` prints the block for `~/.codex/config.toml`. Keep
   `tool_timeout_sec`; an import, a render or an export can take minutes.
 
 ### Antigravity (agy)
@@ -113,7 +116,7 @@ dsh plugin --profile web add "github:synchain-oss/opentune-mcp-server#prod&path:
 
 DSH hands this to pnpm, which must be on the `PATH` (`npm install -g pnpm`). Keep the quotation marks: `&` ends a command in
 most shells. A plugin belongs to one profile, so repeat the command with another `--profile` name if you use more than one.
-Without the skills: `opentune-mcp doctor --client dsh` prints the entry for `~/.dsh/cordis.patch.yml`.
+Without the skills: `opentune-mcp doctor --client dsh --full-paths` prints the entry for `~/.dsh/cordis.patch.yml`.
 
 ### WorkBuddy
 
@@ -121,8 +124,8 @@ Tried with WorkBuddy AI 5.13.4 (the international edition) on Windows. Its setti
 China uses `~/.workbuddy`, so replace the folder name below.
 
 1. **The server.** Open the connectors page, go to the custom connectors, and choose **Add MCP**. The window edits the whole file
-   `~/.workbuddy-ai/mcp.json`: put in what `opentune-mcp doctor --client workbuddy` prints, or only its `opentune` entry when
-   `mcpServers` has others already, and save. Then press **Trust** at `opentune`; WorkBuddy asks for it once. It then shows
+   `~/.workbuddy-ai/mcp.json`: put in what `npx -y @synchain/opentune-mcp doctor --client workbuddy --full-paths` prints in a
+   terminal, or only its `opentune` entry when `mcpServers` has others already, and save. Then press **Trust** at `opentune`; WorkBuddy asks for it once. It then shows
    28 tools. If you edited the file outside WorkBuddy, the list stays as it was: quit WorkBuddy completely and start it again.
 2. **The skills.** Download `opentune-plugin.zip` from the [latest release](https://github.com/synchain-oss/opentune-mcp-server/releases/latest)
    and unpack it. Copy the four folders in its `skills` folder (`opentune-...`) into `~/.workbuddy-ai/skills`. You can also upload
@@ -130,14 +133,15 @@ China uses `~/.workbuddy`, so replace the folder name below.
    the old one first when you update. Use a release after 0.2.0: the skills of 0.2.0 were written for Claude Code only.
 
 **With a plugin page** one step does both: choose + there, enter the marketplace address `synchain-oss/opentune-mcp-server`, and
-install `opentune`. WorkBuddy decides by account who sees that page, and the account of the test did not. The package itself was
+install `opentune`. The entry there names one fixed release. While that is 0.2.0, whose skills are for Claude Code only, use
+the two steps above instead. The agent cannot start OpenTune with this package, so start it yourself. WorkBuddy decides by account who sees that page, and the account of the test did not. The package itself was
 installed with the program WorkBuddy uses for it, not through the page.
 
 ## macOS (Apple silicon)
 
 The macOS test build of OpenTune (from the release `synchain-test/v1.8.0-ctl.3` on, Apple silicon only, macOS 13.3 or
-later) works with the same clients; the MCPB manifest lists `darwin` next to `win32`. What differs from
-Windows:
+later) works with the same clients; the MCPB manifest lists `darwin` next to `win32`. Codex, Antigravity, DSH and WorkBuddy
+were tried on Windows only so far. What differs from Windows:
 
 - **Official OpenTune first.** Install the official OpenTune 1.8.0 or later in `/Applications`. The test build
   contains no models; it uses the ones inside `/Applications/OpenTune.app`. `opentune-mcp doctor` reports the
