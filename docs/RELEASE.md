@@ -72,8 +72,8 @@ Every file comes with a `.sha256` file, and the release notes list the same dige
    the npm package is a separate, approved step and not part of `release.yml` yet.
 7. After publishing, point `.workbuddy-plugin/marketplace.json` at the new release: the version in `url`, and in `sha256`
    the digest from `opentune-plugin.zip.sha256`. Until this change is on the default branch, WorkBuddy keeps installing
-   the release named there. While that is `v0.2.0`, its skills are the ones written for Claude Code only; remove the note
-   about it from `docs/install.md` when the entry moves on.
+   the release named there through its plugin page. While that is `v0.2.0`, its skills are the ones written for Claude Code only.
+   Everybody else on WorkBuddy takes the skills out of `opentune-plugin.zip` of the latest release (`docs/install.md`).
 
 ### Which OpenTune build goes with this release
 

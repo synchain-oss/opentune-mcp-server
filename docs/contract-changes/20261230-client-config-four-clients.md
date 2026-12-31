@@ -4,17 +4,18 @@
 
 The skills and the plugin were made for Claude Code. They now install in Codex, Antigravity (agy), DSH and WorkBuddy as well,
 and `opentune-mcp doctor --client` prints how, for each of them: first the plugin, which brings the server and the skills,
-then the server alone. The text is what users copy and run, so it is compared byte for byte with golden files, like that
+then the server alone. For WorkBuddy it prints the server and the skills as two steps, because its plugin page exists only for
+some accounts. The text is what users copy and run, so it is compared byte for byte with golden files, like that
 of the first three clients (`20261015-client-config-golden.md`).
 
 ## Files
 
-| File                                        | Change                                                                                               |
-| ------------------------------------------- | ---------------------------------------------------------------------------------------------------- |
-| `test/golden/client-config/codex-*.txt`     | New. The two `codex plugin` commands, the command that shows skill descriptions, and the TOML block. |
-| `test/golden/client-config/agy-*.txt`       | New. The `agy plugin install` command and the `agy mcp add` command.                                 |
-| `test/golden/client-config/dsh-*.txt`       | New. The `dsh plugin` command and the entry for `~/.dsh/cordis.patch.yml`.                           |
-| `test/golden/client-config/workbuddy-*.txt` | New. The marketplace address and the JSON for `~/.workbuddy-ai/mcp.json` or `~/.workbuddy/mcp.json`. |
+| File                                        | Change                                                                                                         |
+| ------------------------------------------- | -------------------------------------------------------------------------------------------------------------- |
+| `test/golden/client-config/codex-*.txt`     | New. The two `codex plugin` commands, the command that shows skill descriptions, and the TOML block.           |
+| `test/golden/client-config/agy-*.txt`       | New. The `agy plugin install` command and the `agy mcp add` command.                                           |
+| `test/golden/client-config/dsh-*.txt`       | New. The `dsh plugin` command and the entry for `~/.dsh/cordis.patch.yml`.                                     |
+| `test/golden/client-config/workbuddy-*.txt` | New. The JSON for Add MCP, how to add the skills, and the marketplace address for accounts with a plugin page. |
 
 Codex, Antigravity and DSH start `npx` themselves on Windows, so their snippets have no `cmd /c`. The Antigravity command
 shows real paths, because it is run as printed; the configuration files show `~` unless `--full-paths` is given.

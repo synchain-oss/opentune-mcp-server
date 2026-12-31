@@ -218,16 +218,24 @@ export function formatClientConfig(client: ClientName, deps: ClientConfigDeps): 
     lines.push(...dshLines(entry));
   } else if (client === 'workbuddy') {
     lines.push(
-      'WorkBuddy, recommended: the plugin, which brings the MCP server and the skills. On the plugin page choose +,',
-      `enter the marketplace address ${REPOSITORY}, and install ${SERVER_KEY} from it.`,
+      'WorkBuddy: first the server, then the skills. The folder below is that of WorkBuddy AI, the international edition; the',
+      'edition for China uses ~/.workbuddy instead of ~/.workbuddy-ai.',
       '',
-      'Start OpenTune yourself before you ask for something, unless the settings of the plugin let you enter the path',
-      'of the OpenTune executable.',
-      '',
-      'Advanced: only the server, without the skills. Put this in ~/.workbuddy-ai/mcp.json (WorkBuddy AI, the international',
-      'edition) or ~/.workbuddy/mcp.json (the edition for China), then trust the server when WorkBuddy asks.',
+      '1. Open the connectors page, go to the custom connectors and choose Add MCP. It edits ~/.workbuddy-ai/mcp.json. Put',
+      'this in, or only the opentune entry when mcpServers has others already, save, and press Trust at opentune:',
       '',
       mcpServers,
+      '',
+      'If opentune does not show, quit WorkBuddy completely and start it again.',
+      '',
+      '2. Download opentune-plugin.zip from the latest release and unpack it. Copy the four folders in its skills folder into',
+      '~/.workbuddy-ai/skills, or upload them one by one on the skills page:',
+      '',
+      `  https://github.com/${REPOSITORY}/releases/latest`,
+      '',
+      'If your WorkBuddy has a plugin page (it depends on the account), one step does both: choose + there, enter the',
+      `marketplace address ${REPOSITORY}, and install ${SERVER_KEY}. Then start OpenTune yourself before`,
+      'you ask for something.',
     );
   } else if (desktopConfigPath(deps.platform) === null) {
     return 'Claude Desktop is not available on this platform; use claude-code or cursor instead.\n\nNothing was written; this command only prints.\n';

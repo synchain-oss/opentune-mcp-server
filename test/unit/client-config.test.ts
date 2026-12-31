@@ -142,11 +142,21 @@ describe('formatClientConfig', () => {
   });
 
   it('names the plugin first, then the server alone, for the clients that can install the plugin', () => {
-    for (const client of ['codex', 'agy', 'dsh', 'workbuddy'] as const) {
+    for (const client of ['codex', 'agy', 'dsh'] as const) {
       const text = formatClientConfig(client, WIN);
       expect(text.indexOf('recommended: the plugin')).toBeGreaterThanOrEqual(0);
       expect(text.indexOf('recommended: the plugin')).toBeLessThan(text.indexOf('Advanced: only the server'));
     }
+  });
+
+  it('gives WorkBuddy the server and the skills as steps, and the plugin page only as the shorter way', () => {
+    // The plugin page depends on the account: the one WorkBuddy was tried with had none, so it cannot be the main way.
+    const text = formatClientConfig('workbuddy', WIN);
+    const at = ['Add MCP', '"mcpServers"', 'opentune-plugin.zip', '~/.workbuddy-ai/skills', 'has a plugin page'].map(
+      (part) => text.indexOf(part),
+    );
+    expect(at.every((i) => i >= 0)).toBe(true);
+    expect(at).toEqual([...at].sort((a, b) => a - b));
   });
 
   it('names the marketplace and the plugin folder that the repository has', () => {

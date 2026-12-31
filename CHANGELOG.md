@@ -22,11 +22,12 @@ which has not been verified against a real build. The package version does not c
 
 ### Added
 
-- The plugin installs in Codex, Antigravity (agy), DSH and WorkBuddy, with the same four skills as in Claude Code. New
+- The four skills and the server work in Codex, Antigravity (agy), DSH and WorkBuddy as in Claude Code. New
   manifests: `plugins/opentune/.codex-plugin/`, `.antigravity-plugin/`, `mcp_config.json`, `package.json` with
   `.dsh-plugin/cordis.patch.yml`, and the marketplace files `.agents/plugins/marketplace.json` (Codex) and
   `.workbuddy-plugin/marketplace.json`. Codex, Antigravity and DSH start the server with `npx -y @synchain/opentune-mcp`.
-  The WorkBuddy entry has not been tried in a running WorkBuddy. `npm run plugin:build` refuses manifests that disagree.
+  In WorkBuddy AI 5.13.4 the server (Add MCP) and the skills (its skills folder) were tried with a small model on a real
+  OpenTune; its plugin page depends on the account and was not available there. `npm run plugin:build` refuses manifests that disagree.
 - The skills say what to do with a clip that has no notes yet, which is the state of every freshly imported clip. `opentune-beat-grid`
   gives the average lead or lag of the vocal from the audio alone (`align --max-lag-sec`, a quarter of a beat), without changing the
   project, and the script names that step itself when its first comparison is not sure. `opentune-tuning-workflow` and

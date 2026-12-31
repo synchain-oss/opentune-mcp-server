@@ -129,7 +129,7 @@ claude.cmd mcp add opentune --scope user -e OPENTUNE_MCP_OPENTUNE_PATH=C:\Users\
 }
 ```
 
-**Codex, Antigravity, DSH and WorkBuddy: the plugin.** The same plugin, with the MCP server and all four skills, installs in these clients too. It needs Node.js 22 or later on `PATH`; DSH also needs pnpm. Run the lines of your client once in a terminal:
+**Codex, Antigravity and DSH: the plugin.** The same plugin, with the MCP server and all four skills, installs in these clients too. It needs Node.js 22 or later on `PATH`; DSH also needs pnpm. Run the lines of your client once in a terminal:
 
 ```text
 codex plugin marketplace add synchain-oss/opentune-mcp-server
@@ -147,7 +147,9 @@ agy plugin install https://github.com/synchain-oss/opentune-mcp-server/tree/prod
 dsh plugin --profile web add "github:synchain-oss/opentune-mcp-server#prod&path:/plugins/opentune"
 ```
 
-In WorkBuddy, choose + on the plugin page, enter the marketplace address `synchain-oss/opentune-mcp-server` and install `opentune` (not tried in a running WorkBuddy yet; see [its limits](docs/install.md#workbuddy)). In the other three, set the environment variable `OPENTUNE_MCP_OPENTUNE_PATH` to the path of your test build before you start the client, or start OpenTune yourself. More about each client, and how to register the server without the skills, is in [docs/install.md](docs/install.md#codex) and in the output of `opentune-mcp doctor --client codex` (or `agy`, `dsh`, `workbuddy`).
+Set the environment variable `OPENTUNE_MCP_OPENTUNE_PATH` to the path of your test build before you start the client, or start OpenTune yourself. More about each client, and how to register the server without the skills, is in [docs/install.md](docs/install.md#codex) and in the output of `opentune-mcp doctor --client codex` (or `agy`, `dsh`, `workbuddy`).
+
+**WorkBuddy: the server and the skills, one after the other.** Paste the JSON that `opentune-mcp doctor --client workbuddy` prints into **Add MCP** (Connectors, custom connectors), press **Trust** at `opentune`, and quit WorkBuddy completely and start it again if the server does not show. Then unpack [`opentune-plugin.zip`](https://github.com/synchain-oss/opentune-mcp-server/releases/latest) and copy the four folders in its `skills` folder into `~/.workbuddy-ai/skills` (the edition for China: `~/.workbuddy/skills`). Details, and the shorter way for accounts that have a plugin page: [docs/install.md](docs/install.md#workbuddy).
 
 **On macOS** the commands drop the `cmd /c` wrapper, and the path is that of `OpenTune-AI.command` in the folder where you unpacked the test build (`/Users/user/Apps/OpenTune-ctl/OpenTune-AI.command` here):
 

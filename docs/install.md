@@ -63,8 +63,9 @@ One folder, `plugins/opentune`, is the plugin for every client: the four skills 
 manifest of its own that starts the MCP server. What is the same everywhere:
 
 - **Requirements.** Node.js 22 or later on the `PATH` of the client. In Codex, Antigravity and DSH the server comes from npm
-  (`npx -y @synchain/opentune-mcp`), so the first start downloads it. The WorkBuddy package contains the server.
-- **The OpenTune executable.** Codex, Antigravity and DSH have no settings form for it. Set the environment variable
+  (`npx -y @synchain/opentune-mcp`), so the first start downloads it. The same holds for the JSON for WorkBuddy; the package for
+  its plugin page contains the server.
+- **The OpenTune executable.** In WorkBuddy its path is in the JSON. Codex, Antigravity and DSH have no settings form for it. Set the environment variable
   `OPENTUNE_MCP_OPENTUNE_PATH` for your user (Windows: `setx OPENTUNE_MCP_OPENTUNE_PATH "C:\Users\user\Apps\OpenTune\OpenTune.exe"`)
   and restart the client and its terminal, or start OpenTune yourself. Without the variable the agent can use an OpenTune
   that runs, but cannot start one.
@@ -116,15 +117,21 @@ Without the skills: `opentune-mcp doctor --client dsh` prints the entry for `~/.
 
 ### WorkBuddy
 
-On the plugin page choose +, enter the marketplace address `synchain-oss/opentune-mcp-server`, and install `opentune`.
-WorkBuddy downloads the plugin package of a published release and checks its SHA-256. Without the skills: put the JSON that
-`opentune-mcp doctor --client workbuddy` prints into `~/.workbuddy-ai/mcp.json` (WorkBuddy AI, the international edition) or
-`~/.workbuddy/mcp.json` (the edition for China), and trust the server when WorkBuddy asks.
+Tried with WorkBuddy AI 5.13.4 (the international edition) on Windows. Its settings are in `~/.workbuddy-ai`; the edition for
+China uses `~/.workbuddy`, so replace the folder name below.
 
-Two limits. This entry follows the documentation and the code of WorkBuddy 5.13.2; it has not been tried in a running
-WorkBuddy yet. And until it names a release after 0.2.0, it installs the plugin of 0.2.0, whose skills still have their old
-names (without `opentune-`) and were written for Claude Code: expect the tools to work, and `beat-grid` and `lyrics-timeline`
-to stop with a message about their data folder.
+1. **The server.** Open the connectors page, go to the custom connectors, and choose **Add MCP**. The window edits the whole file
+   `~/.workbuddy-ai/mcp.json`: put in what `opentune-mcp doctor --client workbuddy` prints, or only its `opentune` entry when
+   `mcpServers` has others already, and save. Then press **Trust** at `opentune`; WorkBuddy asks for it once. It then shows
+   28 tools. If you edited the file outside WorkBuddy, the list stays as it was: quit WorkBuddy completely and start it again.
+2. **The skills.** Download `opentune-plugin.zip` from the [latest release](https://github.com/synchain-oss/opentune-mcp-server/releases/latest)
+   and unpack it. Copy the four folders in its `skills` folder (`opentune-...`) into `~/.workbuddy-ai/skills`. You can also upload
+   them one at a time on the skills page, as a folder or as a zip. The upload refuses a skill whose name exists already, so remove
+   the old one first when you update. Use a release after 0.2.0: the skills of 0.2.0 were written for Claude Code only.
+
+**With a plugin page** one step does both: choose + there, enter the marketplace address `synchain-oss/opentune-mcp-server`, and
+install `opentune`. WorkBuddy decides by account who sees that page, and the account of the test did not. The package itself was
+installed with the program WorkBuddy uses for it, not through the page.
 
 ## macOS (Apple silicon)
 
