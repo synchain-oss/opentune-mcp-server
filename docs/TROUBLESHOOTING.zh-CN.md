@@ -164,7 +164,7 @@ OpenTune 或本服务里发生了意外错误。本服务不认识的错误 kind
 
 ### Error INSTANCE_UNVERIFIED
 
-监听在宣告端口上的进程没能证明自己就是发现文件所属的实例(服务端证明、实例 id 或进程 id 不一致)。服务不会再向它发送任何内容。请重启 OpenTune。
+监听在宣告端口上的进程没能证明自己就是发现文件所属的实例(服务端证明、实例 id 或进程 id 不一致)。服务不会再向它发送任何内容。请保存工作,退出 OpenTune,再带着控制接口重新启动;要打开哪个文件,见 [Status RUNNING_WITHOUT_API](#status-running_without_api)。
 
 ### Error CONNECTION_LOST
 

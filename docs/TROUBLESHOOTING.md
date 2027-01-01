@@ -272,7 +272,8 @@ server does not switch to another instance; ask the user.
 ### Error INSTANCE_UNVERIFIED
 
 The process listening at the announced port did not prove to be the instance of the discovery file (server proof,
-instance id or process id differ). The server sends it nothing further. Restart OpenTune.
+instance id or process id differ). The server sends it nothing further. Save your work, quit OpenTune and start it again
+with the control API on; which file to open is in [Status RUNNING_WITHOUT_API](#status-running_without_api).
 
 ### Error CONNECTION_LOST
 
