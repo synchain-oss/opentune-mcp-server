@@ -10,8 +10,9 @@ versioned separately and has its own changelog.
 
 ### Changed
 
-- The hints of `opentune_get_status` and `opentune_launch` for a user who has to start OpenTune also cover a build without
-  `OpenTune-AI.cmd` (start it with the option `--control-api`), and the hints to restart OpenTune name the file as well.
+- The hints for a user who has to start OpenTune also cover a build made from source (start it with the option
+  `--control-api`), and the hints to restart OpenTune, the one of the error `INSTANCE_UNVERIFIED` included, name the file
+  to open.
 - The plugin page of WorkBuddy installs 0.3.0 (`.workbuddy-plugin/marketplace.json`); it installed 0.2.0.
 
 ## [0.3.0] - 2027-01-01

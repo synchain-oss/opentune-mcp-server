@@ -28,13 +28,13 @@ OpenTune 使用的控制协议版本本服务不支持。请更新 OpenTune 或�
 
 ### Status RUNNING_WITHOUT_API
 
-OpenTune 在运行,但没有控制接口:它启动时没带 `--control-api`(或 `OPENTUNE_CONTROL_API=1`),或者该构建没有控制接口。`opentune_launch` 启动、且 30 秒内没有宣告控制接口的进程也算在这里。请保存工作,退出 OpenTune,再用 `opentune_launch` 重新启动(或自己打开测试版文件夹里的 `OpenTune-AI.cmd`;直接打开 `OpenTune.exe` 是没有控制接口的)。此类进程在运行时,`opentune_launch` 什么也不会启动,本服务也从不关闭 OpenTune。
+OpenTune 在运行,但没有控制接口:它启动时没带 `--control-api`(或 `OPENTUNE_CONTROL_API=1`),或者该构建没有控制接口。`opentune_launch` 启动、且 30 秒内没有宣告控制接口的进程也算在这里。请保存工作,退出 OpenTune,再用 `opentune_launch` 重新启动(或自己打开测试版文件夹里的 `OpenTune-AI.cmd`;直接打开 `OpenTune.exe` 是没有控制接口的)。你自己从源码构建、打开了控制接口的版本没有这个文件,启动时请加上选项 `--control-api`。没有控制接口的进程在运行时,`opentune_launch` 什么也不会启动,本服务也从不关闭 OpenTune。
 
 服务按进程名找到这样的进程:Windows 上是 `OpenTune.exe`,macOS 上是 `OpenTune`(app 包内的可执行文件,官方 app 与测试版同名)。所以在 macOS 上,官方 OpenTune.app 也算在内;双击 `OpenTune-ctl.app` 打开的测试版同样算,因为这样启动时没有控制接口。请退出它,再用 `OpenTune-AI.command` 或 `opentune_launch` 启动测试版。
 
 ### Status NOT_RUNNING
 
-配置的 OpenTune 构建带有控制接口,但没有在运行。`opentune_launch` 会启动它(见 [Starting OpenTune](#starting-opentune));你也可以自己打开测试版文件夹里的 `OpenTune-AI.cmd`(macOS 上是 `OpenTune-AI.command`),它会带上 `--control-api`。
+配置的 OpenTune 构建带有控制接口,但没有在运行。`opentune_launch` 会启动它(见 [Starting OpenTune](#starting-opentune));你也可以自己打开测试版文件夹里的 `OpenTune-AI.cmd`(macOS 上是 `OpenTune-AI.command`),它会带上 `--control-api`。你自己从源码构建的版本要自己加上这个选项。
 
 `reason` 为 `launch_exited` 时,`opentune_launch` 启动的 OpenTune 在控制接口可用之前就退出了。请手动启动看看发生了什么,并运行 `opentune-mcp doctor`。在 macOS 上,被 Gatekeeper 拦下的测试版可能这样结束,也可能一直不宣告自己(`launch_timeout`);见 [macOS: first start blocked by Gatekeeper](#macos-first-start-blocked-by-gatekeeper)。
 

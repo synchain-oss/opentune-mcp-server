@@ -110,10 +110,11 @@ what they shipped with; their release notes are edited by hand (`gh release edit
 
 - A tag whose version has a hyphen (`v1.2.0-rc.1`) gets a draft that is also marked **pre-release**. A pre-release
   never becomes "latest", so the marketplace keeps serving the last full release. Do not clear the pre-release mark
-  when publishing it.
+  when publishing it. Stage its npm package with `--tag next`.
 - When you publish a patch on an older line (for example `v1.0.5` after `v1.1.0` exists), **untick "Set as the latest
   release"** in the publish dialog. Otherwise `releases/latest/download/opentune-plugin.zip` moves back to the older
-  version and the marketplace rolls back.
+  version and the marketplace rolls back. Stage its npm package with a tag of its own, for example `--tag release-1.0`,
+  because clients that run `npx -y @synchain/opentune-mcp` get whatever `latest` names.
 - The draft job refuses to run when a release for the tag already exists (`gh release view`), so a re-run or a second
   push of the tag cannot leave two drafts. Delete the old draft first if the new run should replace it.
 
