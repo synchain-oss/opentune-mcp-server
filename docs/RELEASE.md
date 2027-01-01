@@ -68,8 +68,13 @@ Every file comes with a `.sha256` file, and the release notes list the same dige
    package version and is on `prod`, runs the full CI through `workflow_call`, checks that `compatibility.json` has a
    record for the version, builds the packages, checks every `.sha256`, and creates a **draft** release with the four
    packages, their `.sha256` files and the generated notes (which open with "Works with OpenTune").
-6. The maintainer reviews the draft and publishes it. Only then does the marketplace serve the new plugin. Publishing
-   the npm package is a separate, approved step and not part of `release.yml` yet.
+6. The maintainer reviews the draft, publishes the npm package, and then publishes the release: its notes name the npm
+   version, and only a published release reaches the marketplace. The npm package is a separate, approved step and not
+   part of `release.yml` yet. Take `synchain-opentune-mcp-<version>.tgz` from the draft, check its `.sha256`, and run
+   `npm stage publish ./synchain-opentune-mcp-<version>.tgz --access public` (npm 11.15 or later). The version stays
+   private until the maintainer approves it with two-factor authentication, on npmjs.com under "Staged Packages" or with
+   `npm stage approve <stage-id>`. Right after staging, that command may answer 404; try it again later. While a version
+   is staged, `npm publish` refuses it with 409.
 7. After publishing, point `.workbuddy-plugin/marketplace.json` at the new release: the version in `url`, and in `sha256`
    the digest from `opentune-plugin.zip.sha256`. Until this change is on the default branch, WorkBuddy keeps installing
    the release named there through its plugin page.
