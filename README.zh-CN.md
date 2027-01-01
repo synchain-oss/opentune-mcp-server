@@ -17,7 +17,7 @@
 
 [官网](https://www.synchain.cn/zh) · [Releases](https://github.com/synchain-oss/opentune-mcp-server/releases) · [安装](#安装) · [能让它做什么](docs/features.zh-CN.md)
 
-**状态:** 早期版本。现在能安装的是 0.2.0,在 [Releases](https://github.com/synchain-oss/opentune-mcp-server/releases) 和 [npm](https://www.npmjs.com/package/@synchain/opentune-mcp) 上。`dev` 分支上是 0.2.0 之后的改动,尚未发布。
+**状态:** 早期版本。当前版本是 0.3.0,在 [Releases](https://github.com/synchain-oss/opentune-mcp-server/releases) 和 [npm](https://www.npmjs.com/package/@synchain/opentune-mcp) 上。
 
 **使用前提:** 电脑上要有两个 OpenTune。一个是已安装的官方 OpenTune,由它提供模型。另一个是非官方的 OpenTune [测试版](https://github.com/synchain-oss/OpenTune/releases),由本服务操作(Windows x64,或 Apple 芯片的 macOS)。只装官方版不能用。完整要求见[前置条件](#前置条件)。
 
@@ -45,11 +45,11 @@ OpenTune MCP Server 是由 [Synchain](https://www.synchain.cn/zh) 主导的开�
 
 ## 状态
 
-本 README 涉及两个版本。**0.2.0** 已经发布,是早期版本。**`dev` 分支**上是它之后的改动,尚未发布。下面的方框说的是 `dev` 分支。0.2.0 用哪些构建检查过,见[兼容性表](docs/COMPATIBILITY.md#which-opentune-build-goes-with-which-server)。
+本 README 说的是 **0.3.0**,这是一个早期版本。更早的版本用哪些构建检查过,见[兼容性表](docs/COMPATIBILITY.md#which-opentune-build-goes-with-which-server)。
 
 <!-- BEGIN GENERATED compatibility:box (from compatibility.json; run npm run compat:update) -->
 
-> **该用哪个 OpenTune 构建。** 本版本的服务(尚未发布)配套下列 OpenTune 构建;发布前会逐个重新检查:
+> **该用哪个 OpenTune 构建。** OpenTune MCP Server 0.3.0 配套下列 OpenTune 构建;每一行写明是否检查过:
 >
 > - 测试版 [`synchain-test/v1.8.0-ctl.3`](https://github.com/synchain-oss/OpenTune/releases/tag/synchain-test/v1.8.0-ctl.3)(Windows x64、macOS Apple 芯片):仅在 Windows x64 上验证过。
 > - 测试版 [`synchain-test/v1.8.0-ctl.2`](https://github.com/synchain-oss/OpenTune/releases/tag/synchain-test/v1.8.0-ctl.2)(Windows x64):已列出,尚未在真实构建上验证。
@@ -59,7 +59,7 @@ OpenTune MCP Server 是由 [Synchain](https://www.synchain.cn/zh) 主导的开�
 
 <!-- END GENERATED compatibility:box -->
 
-> **早期版本(0.2.0)。** npm 包 [`@synchain/opentune-mcp`](https://www.npmjs.com/package/@synchain/opentune-mcp)、Claude Code 插件与 MCPB 包都已发布,见 [GitHub Releases](https://github.com/synchain-oss/opentune-mcp-server/releases)。控制接口已于 2026-11-16 合入上游 OpenTune([YuFeng926/OpenTune#52](https://github.com/YuFeng926/OpenTune/pull/52))。官方发布版 1.8.3 和 1.8.4(最新,2026-12-15)的源码里已经有它,但默认关闭(CMake 选项 `OPENTUNE_ENABLE_CONTROL_API`),所以官方发布版仍然不带控制接口。本服务仍然需要非官方构建的 OpenTune,已知能用的是 fork 的现有[测试版](https://github.com/synchain-oss/OpenTune/releases)。该 fork 不再维护,也不会再发布新的测试版;已有的测试版继续保留。协议规范 `1.1.0`(`spec/otcp/v1/`,尚未发布)同时描述了上游代码合入时的行为,这部分还没有在真实构建上验证过;上游此后已改用协议 2,本服务不接受(见下表)。工具名称从现在起固定;确需改名时,旧名以 deprecated 形式保留一个 minor 版本。
+> **早期版本(0.3.0)。** npm 包 [`@synchain/opentune-mcp`](https://www.npmjs.com/package/@synchain/opentune-mcp)、Claude Code 插件与 MCPB 包都已发布,见 [GitHub Releases](https://github.com/synchain-oss/opentune-mcp-server/releases)。控制接口已于 2026-11-16 合入上游 OpenTune([YuFeng926/OpenTune#52](https://github.com/YuFeng926/OpenTune/pull/52))。官方发布版 1.8.3 和 1.8.4(最新,2026-12-15)的源码里已经有它,但默认关闭(CMake 选项 `OPENTUNE_ENABLE_CONTROL_API`),所以官方发布版仍然不带控制接口。本服务仍然需要非官方构建的 OpenTune,已知能用的是 fork 的现有[测试版](https://github.com/synchain-oss/OpenTune/releases)。该 fork 不再维护,也不会再发布新的测试版;已有的测试版继续保留。协议规范 `1.1.0`(`spec/otcp/v1/`,尚未发布)同时描述了上游代码合入时的行为,这部分还没有在真实构建上验证过;上游此后已改用协议 2,本服务不接受(见下表)。工具名称从现在起固定;确需改名时,旧名以 deprecated 形式保留一个 minor 版本。
 
 | 环境 | 状态 |
 | --- | --- |
@@ -129,7 +129,7 @@ claude.cmd mcp add opentune --scope user -e OPENTUNE_MCP_OPENTUNE_PATH=C:\Users\
 }
 ```
 
-**Codex、Antigravity 与 DSH:插件。** 同一个插件(MCP 服务加全部四个 skill)也能装进这几个客户端。需要 `PATH` 上有 Node.js 22 或更新版本;DSH 还需要 pnpm。这些步骤和下面 WorkBuddy 的步骤都要用 0.2.0 之后的第一个版本,用 0.2.0 做不成。在终端里运行你所用客户端的那几行,一次即可:
+**Codex、Antigravity 与 DSH:插件。** 同一个插件(MCP 服务加全部四个 skill)也能装进这几个客户端。需要 `PATH` 上有 Node.js 22 或更新版本;DSH 还需要 pnpm。在终端里运行你所用客户端的那几行,一次即可:
 
 ```text
 codex plugin marketplace add synchain-oss/opentune-mcp-server

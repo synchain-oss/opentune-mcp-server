@@ -59,8 +59,6 @@ Run `opentune-mcp doctor --client cursor` and put the printed JSON into `~/.curs
 
 ## The plugin in Codex, Antigravity, DSH and WorkBuddy
 
-These steps need the first release after 0.2.0; with 0.2.0 they do not work.
-
 One folder, `plugins/opentune`, is the plugin for every client: the four skills are shared, and each client has a small
 manifest of its own that starts the MCP server. In the commands below, `opentune-mcp` is the server's own command. When you
 did not install it with npm, write `npx -y @synchain/opentune-mcp` instead. What is the same everywhere:
@@ -130,7 +128,7 @@ China uses `~/.workbuddy`, so replace the folder name below.
 2. **The skills.** Download `opentune-plugin.zip` from the [latest release](https://github.com/synchain-oss/opentune-mcp-server/releases/latest)
    and unpack it. Copy the four folders in its `skills` folder (`opentune-...`) into `~/.workbuddy-ai/skills`. You can also upload
    them one at a time on the skills page, as a folder or as a zip. The upload refuses a skill whose name exists already, so remove
-   the old one first when you update. Use a release after 0.2.0: the skills of 0.2.0 were written for Claude Code only.
+   the old one first when you update.
 
 **With a plugin page** one step does both: choose + there, enter the marketplace address `synchain-oss/opentune-mcp-server`, and
 install `opentune`. The entry there names one fixed release. While that is 0.2.0, whose skills are for Claude Code only, use

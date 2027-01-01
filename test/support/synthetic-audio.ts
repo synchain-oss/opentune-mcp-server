@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: Copyright (c) 2026 Synchain
 // SPDX-License-Identifier: MIT
 
-// Synthetic audio for tests of the beat-grid skill: a backing track of noise bursts, a vocal of tone
+// Synthetic audio for tests of the opentune-beat-grid skill: a backing track of noise bursts, a vocal of tone
 // bursts at the same moments plus a known delay, and a WAV writer for the formats the skill reads.
 // Nothing here is a recording.
 

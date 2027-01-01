@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: Copyright (c) 2026 Synchain
 // SPDX-License-Identifier: MIT
 
-// The beat-grid skill: its manifest, the installer (dry-run text, the released:false refusal, the
+// The opentune-beat-grid skill: its manifest, the installer (dry-run text, the released:false refusal, the
 // checksum rollback), the analyzer wrapper against a fake CLI, and the timing plan on synthetic
 // grids and notes. Nothing here reaches the network or a real opentune-beats build.
 

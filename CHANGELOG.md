@@ -8,16 +8,24 @@ versioned separately and has its own changelog.
 
 ## [Unreleased]
 
-The OTCP specification in `spec/otcp/v1/` was released as `1.0.0` with the text of `1.0.0-rc.9`. The server in this repository does not change what it
-sends to OpenTune; the specification, its mock and the text of the results do. A test build that implements `rc.9`
-(the fork has to follow; see `docs/contract-changes/20261031-spec-rc9.md`) is needed for the new warnings and the new
-media folder to show up in real results.
+## [0.3.0] - 2027-01-01
+
+The third public version of OpenTune MCP Server (by Synchain). The plugin and its four skills, made for Claude Code until
+now, also work in Codex, Antigravity, DSH and WorkBuddy; macOS on Apple silicon is supported (pre-release); and every
+version says which OpenTune builds it was checked with. The tools are the same 28. The four packages are built from the
+same version, as before: the npm package `@synchain/opentune-mcp`, the MCPB package, the plugin `opentune` and the skills zip.
+
+**When you update the Claude Code plugin:** the skills have new names, so their commands are now `/opentune:opentune-…` (see Changed).
+
+The OTCP specification in `spec/otcp/v1/` was released as `1.0.0` with the text of `1.0.0-rc.9`. This server does not change what it
+sends to OpenTune; the specification, its mock and the text of the results do. The existing test builds implement `rc.8`, so
+the new warnings and the new media folder do not show up with them (`docs/contract-changes/20261031-spec-rc9.md`).
 
 The control API was merged into upstream OpenTune on 2026-11-16 (YuFeng926/OpenTune#52). It is off by default (CMake
 option `OPENTUNE_ENABLE_CONTROL_API`) and the official releases come without it (the source of 1.8.3 and 1.8.4, the latest, contains it), so a build that has it is still
 unofficial. Since 2026-12-12 upstream speaks protocol 2 (1.8.4 and later source); this server accepts only protocol 1. The fork is no longer maintained and publishes no new test builds; the existing ones stay. The OTCP
 specification in `spec/otcp/v1/` is now `1.1.0` (not released, no tag): it also describes the behaviour of the merged code,
-which has not been verified against a real build. The package version does not change. The record of the change is
+which has not been verified against a real build. The record of the change is
 `docs/contract-changes/20261116-upstream-merged.md`.
 
 ### Added
@@ -48,9 +56,9 @@ which has not been verified against a real build. The package version does not c
   unit test and `npm run compat:check` fail when they differ) and the "Works with OpenTune" section at the top of the
   release notes; `release.yml` stops before it builds anything when the version has no record. The records of `0.1.0`
   (`synchain-test/v1.8.0-ctl.1`) and `0.2.0` (`ctl.2`, `ctl.3`) are written from what they shipped with, and the one for
-  this version (`unreleased` until it is released) lists `ctl.3` (checked on Windows x64), and `ctl.2` and upstream `standalone` at `86bf698` (built
-  with the control API on), these two not yet verified against this version; a `ctl.1` user gets the warning. A
-  bundle compares a running build with the record of its own version, and with `unreleased` only when it has none. `docs/RELEASE.md` describes the step.
+  `0.3.0` lists `ctl.3` (checked on Windows x64), and `ctl.2` and upstream `standalone` at `86bf698` (built
+  with the control API on), these two not verified with this version; a `ctl.1` user gets the warning. A
+  bundle compares a running build with the record of its own version, and with the one named `unreleased` only when it has none. `docs/RELEASE.md` describes the step.
 - `opentune_get_status` and `opentune-mcp doctor` (new check `OT_BUILD_PAIRING`) report which build is running (`appVersion`,
   `build.commit`, `build.tag`, `buildTag`, read from the discovery file, which nothing confirms: `session.hello` checks
   the instance, not these members) and whether it is one of the builds this version was checked with. A build is recognised by its commit or a tag, never by the version alone. One that is not listed, or
@@ -123,8 +131,8 @@ which has not been verified against a real build. The package version does not c
   official installation: the code of OpenTune 1.8.2 does not use them and later official versions do not ship them.
   `fcpe.onnx` is still required.
 - Build and test setup: the unit project of the tests has a time limit of 60 seconds per test (the golden tests passed
-  the default 5 seconds on a loaded machine), and the build pins `minimatch` to `11.0.10` through `overrides`, which
-  clears the advisory GHSA-g3hv-75wg-m249 that `npm audit` reported for the lint toolchain.
+  the default 5 seconds on a loaded machine), and the build pins `minimatch` through `overrides`, which
+  clears the advisory GHSA-g3hv-75wg-m249 that `npm audit` reported for the lint toolchain (the version is under Security).
 - The `npm audit` check of the local gates and CI blocks an advisory of high severity or above in what ships (the
   packages inlined into the bundle included), and any other advisory of low severity or above only when it is new
   compared with the merge base of the target branch; the ones already there are reported. It now also audits
@@ -215,16 +223,18 @@ which has not been verified against a real build. The package version does not c
   `scripts/mcpb-tool`. None of the packages below is in the published file (the bundle holds only the two MCP SDK
   packages, `@opentelemetry/api` and `zod`), and these updates do not change `THIRD-PARTY-NOTICES.md`.
   - Root, development only: `vite` 8.3.4 to 8.4.4 (pinned exactly; GHSA-p4f5-76q4-ffq7, a development server that could
-    be reached over the network and run remote code). `minimatch` 11.0.3 to 11.0.10 (GHSA-cf2h-pxjq-68xw,
-    GHSA-c859-jr93-m5j4, GHSA-hqmv-qgp3-jx75, GHSA-3924-r96c-gp9w); the `overrides` entry stays, because `eslint` and
+    be reached over the network and run remote code). `minimatch` 11.0.3 to 11.0.25 (GHSA-cf2h-pxjq-68xw,
+    GHSA-c859-jr93-m5j4, GHSA-hqmv-qgp3-jx75, GHSA-3924-r96c-gp9w, and GHSA-p9q2-3w37-w9wr, GHSA-49wm-jrhm-7jr8,
+    GHSA-2mvf-44v5-7m6v, GHSA-69rp-mmxg-f33g and GHSA-x3pc-7mcg-p4r2, which `npm audit` listed for 11.0.10), with
+    `@isaacs/nonrecursive-glob-match` 1.1.14 and `brace-expansion` 5.1.6; the `overrides` entry stays, because `eslint` and
     `typescript-eslint` ask for `^10.2` and no 10.x release has the fix. `cross-spawn` 7.0.6 to 7.1.2
     (GHSA-ghv9-86vm-4v8m, GHSA-m6qr-m48x-3xhh, GHSA-w3gc-668g-rf8f), `semver` 7.8.5 to 7.8.6 (GHSA-rfgr-cjwv-66j6) and
     `ws` 8.22.0 to 8.23.4 (GHSA-37g9-w4hg-h9qr) are transitive and changed in the lockfile only. The new `vite`
     brings `rolldown` 1.2.13 to 1.5.1 and an optional, Windows-only `napi-windows-process-start-time`; the new
     `rolldown` adds an optional `@rolldown/binding-wasm32-wasi`, installed only on wasm32. Neither of the two has an
     install script.
-  - `scripts/mcpb-tool`: `node-forge` 1.4.0 to 1.4.5, inside the range that `@anthropic-ai/mcpb` 2.1.2 (the latest
-    release) declares, for the 22 advisories that `npm audit` listed up to 1.4.3. `zod` 3.25.76 to 4.6.7 through a new
+  - `scripts/mcpb-tool`: `node-forge` 1.4.0 to 1.5.0, inside the range that `@anthropic-ai/mcpb` 2.1.2 (the latest
+    release) declares, for the 22 advisories that `npm audit` listed up to 1.4.3 and the 14 that it listed for 1.4.5. `zod` 3.25.76 to 4.6.7 through a new
     `overrides` entry, scoped to `@anthropic-ai/mcpb`, for GHSA-mrhx-c7xc-m3w5: the tool declares `^3.25.67` and no 3.x
     release has the fix. On the new `zod`, `mcpb validate` accepts the manifest of this repository and rejects a broken
     one, and `mcpb info` reads the package.
@@ -798,5 +808,6 @@ zip for Claude Desktop.
 - Golden snapshots of `tools/list` and of the instructions, the generated [tool reference](docs/reference.md) and the
   `tools/list` size limits, checked by the tests and by `npm run gates`.
 
+[0.3.0]: https://github.com/synchain-oss/opentune-mcp-server/releases/tag/v0.3.0
 [0.2.0]: https://github.com/synchain-oss/opentune-mcp-server/releases/tag/v0.2.0
 [0.1.0]: https://github.com/synchain-oss/opentune-mcp-server/releases/tag/v0.1.0

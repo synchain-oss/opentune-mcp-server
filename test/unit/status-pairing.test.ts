@@ -26,6 +26,13 @@ vi.mock('../../src/version.js', () => ({
     return bundle.version;
   },
 }));
+// Right after a release the file has no record named "unreleased": the tests add one, a copy of the newest.
+vi.mock('../../compatibility.json', async (importOriginal) => {
+  const { default: file } = await importOriginal<{ default: { records: { server: string }[] } }>();
+  const newest = file.records.at(-1);
+  const next = newest === undefined || newest.server === 'unreleased' ? [] : [{ ...newest, server: 'unreleased' }];
+  return { default: { ...file, records: [...file.records, ...next] } };
+});
 beforeEach(() => {
   bundle.version = '9.9.9';
 });

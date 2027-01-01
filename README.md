@@ -17,7 +17,7 @@ Tuning a vocal by hand means finding and correcting notes one by one. With OpenT
 
 [Website](https://www.synchain.ca/) · [Releases](https://github.com/synchain-oss/opentune-mcp-server/releases) · [Install](#install) · [What you can ask for](docs/features.md)
 
-**State:** early release. What you can install today is version 0.2.0, from [Releases](https://github.com/synchain-oss/opentune-mcp-server/releases) or [npm](https://www.npmjs.com/package/@synchain/opentune-mcp). The `dev` branch holds changes made after 0.2.0 that are not released yet.
+**State:** early release. The current version is 0.3.0, from [Releases](https://github.com/synchain-oss/opentune-mcp-server/releases) or [npm](https://www.npmjs.com/package/@synchain/opentune-mcp).
 
 **What you need:** two OpenTune programs on your computer. One is an installed official OpenTune, which supplies the models. The other is an [unofficial test build](https://github.com/synchain-oss/OpenTune/releases) of OpenTune, which the server controls (Windows x64, or macOS on Apple silicon). The official OpenTune alone does not work. The full list is under [Prerequisites](#prerequisites).
 
@@ -45,11 +45,11 @@ The server does not judge how a vocal sounds, and the agent cannot hear. You jud
 
 ## Status
 
-This README covers two versions. **0.2.0** is released, as an early release. **The `dev` branch** has the changes made after it; they are not released yet. The box below is about the `dev` branch. The builds that 0.2.0 was checked with are in the [compatibility table](docs/COMPATIBILITY.md#which-opentune-build-goes-with-which-server).
+This README is about version **0.3.0**, an early release. The builds that earlier versions were checked with are in the [compatibility table](docs/COMPATIBILITY.md#which-opentune-build-goes-with-which-server).
 
 <!-- BEGIN GENERATED compatibility:box (from compatibility.json; run npm run compat:update) -->
 
-> **Which OpenTune build to use.** This version of the server (not released yet) goes with these OpenTune builds; each is checked again before the release:
+> **Which OpenTune build to use.** OpenTune MCP Server 0.3.0 goes with these OpenTune builds; each line says whether it was checked:
 >
 > - Test build [`synchain-test/v1.8.0-ctl.3`](https://github.com/synchain-oss/OpenTune/releases/tag/synchain-test/v1.8.0-ctl.3) (Windows x64, macOS Apple silicon): checked on Windows x64 only.
 > - Test build [`synchain-test/v1.8.0-ctl.2`](https://github.com/synchain-oss/OpenTune/releases/tag/synchain-test/v1.8.0-ctl.2) (Windows x64): listed, not yet verified against a real build.
@@ -59,7 +59,7 @@ This README covers two versions. **0.2.0** is released, as an early release. **T
 
 <!-- END GENERATED compatibility:box -->
 
-> **Early release (0.2.0).** The npm package [`@synchain/opentune-mcp`](https://www.npmjs.com/package/@synchain/opentune-mcp), the Claude Code plugin and the MCPB package are published; see [GitHub Releases](https://github.com/synchain-oss/opentune-mcp-server/releases). The control API was merged into upstream OpenTune on 2026-11-16 ([YuFeng926/OpenTune#52](https://github.com/YuFeng926/OpenTune/pull/52)). The source of the official releases 1.8.3 and 1.8.4 (the latest, 2026-12-15) contains it, switched off by default (CMake option `OPENTUNE_ENABLE_CONTROL_API`), so the official releases still come without a control API. The server still needs an unofficial build of OpenTune, and the existing [test builds](https://github.com/synchain-oss/OpenTune/releases) of the fork are the ones that are known to work. The fork is no longer maintained and publishes no new test builds; the existing ones stay available. Specification `1.1.0` of the protocol (`spec/otcp/v1/`, not released yet) also describes the behaviour of the upstream code as it was merged, which has not been verified against a real build yet; upstream has since moved to protocol 2, which this server does not accept (see the table below). Tool names are now fixed; a renamed tool keeps its old name, marked deprecated, for one minor version.
+> **Early release (0.3.0).** The npm package [`@synchain/opentune-mcp`](https://www.npmjs.com/package/@synchain/opentune-mcp), the Claude Code plugin and the MCPB package are published; see [GitHub Releases](https://github.com/synchain-oss/opentune-mcp-server/releases). The control API was merged into upstream OpenTune on 2026-11-16 ([YuFeng926/OpenTune#52](https://github.com/YuFeng926/OpenTune/pull/52)). The source of the official releases 1.8.3 and 1.8.4 (the latest, 2026-12-15) contains it, switched off by default (CMake option `OPENTUNE_ENABLE_CONTROL_API`), so the official releases still come without a control API. The server still needs an unofficial build of OpenTune, and the existing [test builds](https://github.com/synchain-oss/OpenTune/releases) of the fork are the ones that are known to work. The fork is no longer maintained and publishes no new test builds; the existing ones stay available. Specification `1.1.0` of the protocol (`spec/otcp/v1/`, not released yet) also describes the behaviour of the upstream code as it was merged, which has not been verified against a real build yet; upstream has since moved to protocol 2, which this server does not accept (see the table below). Tool names are now fixed; a renamed tool keeps its old name, marked deprecated, for one minor version.
 
 | Setup | Status |
 | --- | --- |
@@ -129,7 +129,7 @@ claude.cmd mcp add opentune --scope user -e OPENTUNE_MCP_OPENTUNE_PATH=C:\Users\
 }
 ```
 
-**Codex, Antigravity and DSH: the plugin.** The same plugin, with the MCP server and all four skills, installs in these clients too. It needs Node.js 22 or later on `PATH`; DSH also needs pnpm. These steps, and those for WorkBuddy below, need the first release after 0.2.0; with 0.2.0 they do not work. Run the lines of your client once in a terminal:
+**Codex, Antigravity and DSH: the plugin.** The same plugin, with the MCP server and all four skills, installs in these clients too. It needs Node.js 22 or later on `PATH`; DSH also needs pnpm. Run the lines of your client once in a terminal:
 
 ```text
 codex plugin marketplace add synchain-oss/opentune-mcp-server

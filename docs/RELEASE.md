@@ -47,9 +47,7 @@ Every file comes with a `.sha256` file, and the release notes list the same dige
    `package.json`) to the same value, and add the release to `CHANGELOG.md`. Name the
    OpenTune builds of the release in `compatibility.json` (see [Which OpenTune build goes with this
    release](#which-opentune-build-goes-with-this-release)). Update the version in the hand-written text of `README.md` and
-   `README.zh-CN.md`: the "State" line at the top, the first paragraph under "Status" and the "Early release" box. In the
-   release after 0.2.0, also remove the sentences that say the steps for Codex, Antigravity, DSH and WorkBuddy do not work
-   with 0.2.0 (both READMEs and `docs/install.md`). The
+   `README.zh-CN.md`: the "State" line at the top, the first paragraph under "Status" and the "Early release" box. The
    READMEs are part of the npm package. Run `npm run gates`.
 2. Promote the change to `dev` and then to `prod` as usual, through reviewed pull requests.
 3. Optional dry run: start `release.yml` by hand (`workflow_dispatch`) on the branch. It runs the full CI, builds the
@@ -74,7 +72,8 @@ Every file comes with a `.sha256` file, and the release notes list the same dige
    the npm package is a separate, approved step and not part of `release.yml` yet.
 7. After publishing, point `.workbuddy-plugin/marketplace.json` at the new release: the version in `url`, and in `sha256`
    the digest from `opentune-plugin.zip.sha256`. Until this change is on the default branch, WorkBuddy keeps installing
-   the release named there through its plugin page. While that is `v0.2.0`, its skills are the ones written for Claude Code only.
+   the release named there through its plugin page. While that is `v0.2.0`, its skills are the ones written for Claude Code only; when it
+   moves on, take the sentence about 0.2.0 out of the WorkBuddy section of `docs/install.md` as well.
    Everybody else on WorkBuddy takes the skills out of `opentune-plugin.zip` of the latest release (`docs/install.md`).
 
 ### Which OpenTune build goes with this release

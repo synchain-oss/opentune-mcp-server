@@ -67,6 +67,14 @@ const data = parseCompatibility(read('compatibility.json')) as Data;
 const pkg = JSON.parse(read('package.json')) as { version: string };
 
 const clone = (): Data => structuredClone(data);
+/** The server of the newest record: the version being released, or "unreleased" while the next one is prepared. */
+const NEWEST = data.records.at(-1)?.server ?? '';
+/** The file while a version is being prepared: its last record is "unreleased" (a copy of the newest if there is none). */
+const preparing = (): Data => {
+  const d = clone();
+  if (NEWEST !== UNRELEASED) d.records.push({ ...structuredClone(record(d, NEWEST)), server: UNRELEASED });
+  return d;
+};
 const first = (d: Data) => {
   const record = d.records[0];
   const entry = record?.opentune[0];
@@ -100,20 +108,20 @@ describe('compatibility.json', () => {
 
   it('has a record for each released version and "unreleased" last, and nothing newer than the package', () => {
     const servers = data.records.map((r) => r.server);
-    expect(servers.slice(0, 3)).toEqual(['0.1.0', '0.2.0', UNRELEASED]);
+    expect(servers.slice(0, 3)).toEqual(['0.1.0', '0.2.0', '0.3.0']);
     expect(servers.at(-1) === UNRELEASED || servers.at(-1) === pkg.version).toBe(true);
     expect(recordFor(data, pkg.version) !== null || servers.at(-1) === UNRELEASED).toBe(true);
   });
 
-  it('lists the builds of each record: the version being prepared was run against ctl.3, on Windows', () => {
-    // ctl.1 is not in the list of the version being prepared (the 0.2.0 record does not have it either), and only the
-    // build this version was run against is verified, for the platform it was run on.
-    expect(record(data, UNRELEASED).opentune.map((e) => [e.kind, e.tag ?? e.commit?.slice(0, 7), e.verified])).toEqual([
+  it('lists the builds of each record: 0.3.0 was run against ctl.3, on Windows', () => {
+    // ctl.1 is not in the list of 0.3.0 (the 0.2.0 record does not have it either), and only the build 0.3.0 was run
+    // against is verified, for the platform it was run on.
+    expect(record(data, '0.3.0').opentune.map((e) => [e.kind, e.tag ?? e.commit?.slice(0, 7), e.verified])).toEqual([
       ['testBuild', 'synchain-test/v1.8.0-ctl.3', true],
       ['testBuild', 'synchain-test/v1.8.0-ctl.2', false],
       ['upstreamSource', '86bf698', false],
     ]);
-    expect(record(data, UNRELEASED).opentune.map((e) => e.verifiedOn)).toEqual([['windows-x64'], undefined, undefined]);
+    expect(record(data, '0.3.0').opentune.map((e) => e.verifiedOn)).toEqual([['windows-x64'], undefined, undefined]);
     const tagsOf = (server: string) =>
       record(data, server).opentune.map((e) => e.tag?.replace('synchain-test/v1.8.0-', ''));
     expect(tagsOf('0.1.0')).toEqual(['ctl.1']);
@@ -126,8 +134,7 @@ describe('compatibility.json', () => {
       [
         '"unreleased" is not last',
         (d) => {
-          const last = d.records.pop();
-          if (last !== undefined) d.records.unshift(last);
+          d.records.unshift({ ...structuredClone(record(d, NEWEST)), server: UNRELEASED });
         },
       ],
       ['a version appears twice', (d) => void d.records.splice(1, 0, structuredClone(first(d).record))],
@@ -213,7 +220,7 @@ describe('versions of the server', () => {
 
   /** The file with a record for `servers` (each a copy of the record of 0.2.0) added before "unreleased". */
   const withRecords = (...servers: string[]): string => {
-    const d = clone();
+    const d = preparing();
     const copy = record(d, '0.2.0');
     d.records.splice(d.records.length - 1, 0, ...servers.map((server) => ({ ...structuredClone(copy), server })));
     return JSON.stringify(d);
@@ -221,7 +228,7 @@ describe('versions of the server', () => {
 
   it('can be a pre-release: a file with such a record is read, rendered and tabled', () => {
     const file = parseCompatibility(withRecords('1.2.0-rc.1', '1.2.0')) as Data;
-    expect(file.records.map((r) => r.server)).toEqual(['0.1.0', '0.2.0', '1.2.0-rc.1', '1.2.0', UNRELEASED]);
+    expect(file.records.map((r) => r.server).slice(-4)).toEqual(['0.3.0', '1.2.0-rc.1', '1.2.0', UNRELEASED]);
     const en = renderReleaseSection(file, '1.2.0-rc.1');
     expect(en).toContain('OpenTune MCP Server 1.2.0-rc.1 (OTCP specification `1.0.0-rc.8`)');
     expect(en).not.toContain('1.2.0 (OTCP');
@@ -299,7 +306,7 @@ describe('the generated documents', () => {
       }
     }
     const newest = clone();
-    const upstream = record(newest, UNRELEASED).opentune.find((e) => e.kind === 'upstreamSource');
+    const upstream = record(newest, NEWEST).opentune.find((e) => e.kind === 'upstreamSource');
     if (upstream === undefined) throw new Error('no upstream entry');
     upstream.verified = true;
     for (const { file, name, content } of generatedBlocks(newest))
@@ -320,7 +327,9 @@ describe('the generated documents', () => {
       expect(box).not.toContain('ctl.1');
     }
     expect(table).toContain('0.1.0');
-    expect(table).toContain('unreleased (this repository)');
+    // A version being prepared is named as such, in the table and in the box.
+    expect(renderTable(preparing())).toContain('unreleased (this repository)');
+    expect(renderReadmeBox(preparing(), 'en')).toContain('(not released yet)');
   });
 
   it('keep the two READMEs mirrored: the same builds and links, in the same order', () => {
@@ -331,7 +340,7 @@ describe('the generated documents', () => {
     // A check on one platform is not told as a check on both.
     expect(en).toContain('(Windows x64, macOS Apple silicon): checked on Windows x64 only.');
     expect(zh).toContain('仅在 Windows x64 上验证过。');
-    expect(renderTable(data)).toMatch(/\| unreleased [^\n]*ctl\.3[^\n]*\| on Windows x64 /);
+    expect(renderTable(data)).toMatch(/\| 0\.3\.0 [^\n]*ctl\.3[^\n]*\| on Windows x64 /);
     expect(items(zh)).toHaveLength(items(en).length);
     expect(links(zh)).toEqual(links(en));
   });
@@ -353,23 +362,42 @@ describe('the release notes section', () => {
     expect(v1).not.toContain('ctl.2');
   });
 
+  it('says "checked with these builds" only when every build of the record was checked', () => {
+    expect(record(data, '0.2.0').opentune.every((e) => e.verified)).toBe(true);
+    expect(renderReleaseSection(data, '0.2.0')).toContain('was checked with these OpenTune builds:');
+    expect(renderReleaseSection(data, '0.2.0', 'zh')).toContain('用下列 OpenTune 构建检查过:');
+    const d = clone();
+    d.records.splice(0, d.records.length, { ...structuredClone(record(d, '0.2.0')), server: '9.9.9' });
+    expect(renderReadmeBox(d, 'en')).toContain('is checked with these OpenTune builds:');
+    expect(renderReadmeBox(d, 'zh')).toContain('用下列 OpenTune 构建检查过:');
+    Object.assign(record(d, '9.9.9').opentune[1] ?? {}, { verified: false });
+    for (const text of [renderReadmeBox(d, 'en'), renderReleaseSection(d, '9.9.9')]) {
+      expect(text).toContain('goes with these OpenTune builds; each line says whether it was checked:');
+      expect(text).not.toContain('checked with these');
+    }
+    for (const text of [renderReadmeBox(d, 'zh'), renderReleaseSection(d, '9.9.9', 'zh')]) {
+      expect(text).toContain('配套下列 OpenTune 构建;每一行写明是否检查过:');
+      expect(text).not.toContain('构建检查过:');
+    }
+  });
+
   it('speaks of the check at run time only for a version that has it', () => {
     // 0.1.0 and 0.2.0 were made before opentune_get_status and doctor compared the build; their notes must not say so.
     for (const old of ['0.1.0', '0.2.0'])
       for (const lang of ['en', 'zh'] as const)
         expect(renderReleaseSection(data, old, lang), `${old} ${lang}`).not.toContain('opentune_get_status');
     for (const lang of ['en', 'zh'] as const)
-      expect(renderReleaseSection(data, UNRELEASED, lang), lang).toContain('opentune_get_status');
+      expect(renderReleaseSection(data, NEWEST, lang), lang).toContain('opentune_get_status');
     // The README box follows the same rule: the newest record has the check, so the box says so.
     expect(renderReadmeBox(data, 'en')).toContain('opentune_get_status');
     const without = clone();
-    delete record(without, UNRELEASED).runtimeCheck;
+    delete record(without, NEWEST).runtimeCheck;
     expect(renderReadmeBox(without, 'en')).not.toContain('opentune_get_status');
     expect(renderReadmeBox(without, 'zh')).not.toContain('opentune_get_status');
   });
 
   it('says the specification is not released when the record says so', () => {
-    expect(renderReleaseSection(data, UNRELEASED)).toContain('`1.1.0`, not released');
+    expect(renderReleaseSection(data, '0.3.0')).toContain('`1.1.0`, not released');
   });
 
   it('is written in Chinese on request, with the same builds', () => {
@@ -383,7 +411,7 @@ describe('the release notes section', () => {
     expect(() => renderReleaseSection(data, '9.9.9')).toThrow('has no record for server version 9.9.9');
   });
 
-  it.each(['0.1.0', '0.2.0', UNRELEASED])('passes the attribution check (%s)', (server) => {
+  it.each(['0.1.0', '0.2.0', NEWEST])('passes the attribution check (%s)', (server) => {
     for (const lang of ['en', 'zh'] as const) {
       const text = renderReleaseSection(data, server, lang);
       expect((checkText(text, { patterns }) as { violations: unknown[] }).violations).toEqual([]);
@@ -392,7 +420,7 @@ describe('the release notes section', () => {
 });
 
 describe('recognising a running build', () => {
-  const unreleased = recordFor(data, UNRELEASED) as CompatibilityRecord;
+  const newest = recordFor(data, NEWEST) as CompatibilityRecord;
   const released = recordFor(data, '0.2.0') as CompatibilityRecord;
 
   it('uses the record of its own version, and "unreleased" only when the version has none', () => {
@@ -400,19 +428,22 @@ describe('recognising a running build', () => {
     // The bundle of a release compares with what that release was checked with, although the file has newer records.
     expect(currentRecord(RECORDS, '0.1.0').server).toBe('0.1.0');
     expect(currentRecord(RECORDS, '0.2.0').server).toBe('0.2.0');
-    expect(currentRecord(RECORDS, '0.3.0').server).toBe(UNRELEASED);
+    expect(currentRecord(RECORDS, '0.3.0').server).toBe('0.3.0');
+    const records = preparing().records as unknown as readonly CompatibilityRecord[];
+    expect(currentRecord(records, '0.3.0').server).toBe('0.3.0');
+    expect(currentRecord(records, '9.9.9').server).toBe(UNRELEASED);
     // So a build of ctl.3 is one this release was checked with, and not one that 0.1.0 was.
     expect(pairingFor(CTL3, currentRecord(RECORDS, '0.2.0'))).toMatchObject({ status: 'tested', record: '0.2.0' });
     expect(pairingFor(CTL3, currentRecord(RECORDS, '0.1.0'))).toMatchObject({ status: 'not_listed', record: '0.1.0' });
     // The version of this package: its own record when it has one, "unreleased" when it has none.
     expect(VERSION).toBe(pkg.version);
     expect(currentRecord().server).toBe(recordFor(data, pkg.version) === null ? UNRELEASED : pkg.version);
-    expect(unreleased.runtimeCheck).toBe(true);
+    expect(newest.runtimeCheck).toBe(true);
   });
 
   it('cannot go on without a record: there is neither one for the version nor "unreleased"', () => {
     const withoutNext = RECORDS.filter((r) => r.server !== UNRELEASED);
-    expect(() => currentRecord(withoutNext, '0.3.0')).toThrow('has no record for version 0.3.0');
+    expect(() => currentRecord(withoutNext, '9.9.9')).toThrow('has no record for version 9.9.9');
   });
 
   it('knows the test builds by commit, and by a tag in either field', () => {
@@ -435,17 +466,17 @@ describe('recognising a running build', () => {
   });
 
   it('calls a build tested only on the platforms it was checked on, and warns about ctl.1', () => {
-    expect(pairingFor(CTL3, unreleased, 'windows-x64')).toMatchObject({
+    expect(pairingFor(CTL3, newest, 'windows-x64')).toMatchObject({
       status: 'tested',
-      record: UNRELEASED,
+      record: NEWEST,
       listed: { verified: true },
     });
-    expect(pairingFor(CTL3, unreleased, 'macos-arm64')).toMatchObject({
+    expect(pairingFor(CTL3, newest, 'macos-arm64')).toMatchObject({
       status: 'listed_not_verified',
       listed: { verified: false },
     });
-    expect(pairingFor(CTL3, unreleased, 'macos-arm64').nextStep).toBeUndefined();
-    expect(pairingFor(CTL3, unreleased, null).status).toBe('listed_not_verified'); // Linux: nobody checked it there
+    expect(pairingFor(CTL3, newest, 'macos-arm64').nextStep).toBeUndefined();
+    expect(pairingFor(CTL3, newest, null).status).toBe('listed_not_verified'); // Linux: nobody checked it there
     expect(pairingFor(CTL3, released, 'macos-arm64').status).toBe('tested'); // 0.2.0 names no platforms
     expect([platformName('win32'), platformName('darwin'), platformName('linux')]).toEqual([
       'windows-x64',
@@ -453,17 +484,17 @@ describe('recognising a running build', () => {
       null,
     ]);
     const ctl1 = { ...CTL3, commit: 'a050fae3206845bfeacc120eebef7e20c85f35b3', tag: 'synchain-test/v1.8.0-ctl.1' };
-    const pairing = pairingFor(ctl1, unreleased);
+    const pairing = pairingFor(ctl1, newest);
     expect(pairing).toMatchObject({ status: 'not_listed', listed: null });
     expect(pairingWarning('c'.repeat(32), pairing)).toMatchObject({ code: 'BUILD_NOT_LISTED' });
     expect(pairing.url).toMatch(/COMPATIBILITY\.md#checking-the-build-you-run$/);
   });
 
   it('lists the upstream build (a commit, no tag, no label) as listed and not verified, without a warning', () => {
-    const pairing = pairingFor(UPSTREAM, unreleased);
+    const pairing = pairingFor(UPSTREAM, newest);
     expect(pairing).toMatchObject({
       status: 'listed_not_verified',
-      record: UNRELEASED,
+      record: NEWEST,
       listed: { kind: 'upstreamSource', ref: '86bf698', verified: false, matchedBy: 'commit' },
       message: PAIRING_TEXT.listed_not_verified,
     });

@@ -54,6 +54,8 @@ describe('releaseNotes', () => {
 
   it('lists the four packages with their sha256 and the install commands', () => {
     const notes = releaseNotes('1.4.0', digests, compatibility);
+    // The steps for the other clients are those of the tag, not of a branch that moves on.
+    expect(notes).toContain('/blob/v1.4.0/docs/install.md#the-plugin-in-codex-antigravity-dsh-and-workbuddy');
     for (const [name, sha] of digests) {
       expect(notes).toContain(`| \`${name}\` |`);
       expect(notes).toContain(sha);
