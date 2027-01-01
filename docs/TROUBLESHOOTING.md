@@ -310,7 +310,7 @@ the control API has started once. `OPENTUNE_MCP_DISCOVERY_DIR` overrides it.
 
 ### Doctor OT_BUILD_PAIRING
 
-Compares the OpenTune that is running with the builds this version of the server was checked with (the record of
+Compares the OpenTune that is running with the builds that go with this version of the server (the record of
 `compatibility.json` for the version of the server, or `unreleased` while a version is being prepared; the table in [COMPATIBILITY.md](COMPATIBILITY.md#which-opentune-build-goes-with-which-server)). It reads the
 discovery files, like `OT_DISCOVERY_DIR`, so a file left behind by an OpenTune that crashed is listed too, and it starts
 nothing. `pass` with "Not checked" means that no OpenTune with the control API has announced itself: start it and run the

@@ -100,6 +100,8 @@ which has not been verified against a real build. The record of the change is
   commands work in PowerShell, cmd, bash and zsh, and the scripts take `--home`. Without it, the analyzer and the models
   go to `~/.opentune-mcp/`, shared by all clients; an earlier install in the data folder of the Claude Code plugin is
   found and used, unless `OPENTUNE_LYRICS_HOME` or `OPENTUNE_BEATS_HOME` names another folder: these now come first. No skill is longer than what Antigravity loads (24,000 bytes).
+- `opentune_get_status` and `opentune_launch` name the file that starts OpenTune with the control API (`OpenTune-AI.cmd`, on macOS
+  `OpenTune-AI.command`) when the user has to start it, instead of the option `--control-api`.
 - The skills are stricter where small models guessed: a word of the lyrics is never found by counting notes, and without
   a timeline the agent asks for a time range.
 - The media folder of a project file is `<file name without extension>_Media` beside the target `.otproj`, instead of

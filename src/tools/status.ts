@@ -85,7 +85,8 @@ export const STATUS_TEXT: Readonly<Record<StatusState, { readonly summary: strin
     summary: 'OpenTune is running without the control API.',
     step: user(
       'Ask the user to save their work and quit OpenTune, then start it again with opentune_launch (or the user ' +
-        'starts a build with the control API using the --control-api option). Never close OpenTune yourself.',
+        'opens OpenTune-AI.cmd, on macOS OpenTune-AI.command, in the folder of the test build; the OpenTune executable ' +
+        'opened directly has no control API). Never close OpenTune yourself.',
     ),
   },
   NOT_RUNNING: {
@@ -107,7 +108,8 @@ export const STATUS_TEXT: Readonly<Record<StatusState, { readonly summary: strin
     summary: 'No OpenTune build with the control API is configured for this server.',
     step: user(
       'Ask the user to set OPENTUNE_MCP_OPENTUNE_PATH to the absolute path of an OpenTune executable with the control ' +
-        'API ("opentune-mcp doctor" checks the setup), or to start such a build with the --control-api option.',
+        'API ("opentune-mcp doctor" checks the setup), or to start such a build with OpenTune-AI.cmd (macOS: ' +
+        'OpenTune-AI.command) in its folder.',
     ),
   },
   WSL_UNSUPPORTED_RUNTIME: {
