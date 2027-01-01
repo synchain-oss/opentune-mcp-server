@@ -17,6 +17,9 @@ same version, as before: the npm package `@synchain/opentune-mcp`, the MCPB pack
 
 **When you update the Claude Code plugin:** the skills have new names, so their commands are now `/opentune:opentune-…` (see Changed).
 
+**When you update the skills in Claude Desktop:** first remove the uploaded skills `tuning-workflow` and `check-results`. The new
+ones are named `opentune-tuning-workflow` and `opentune-check-results` and do not replace them.
+
 The OTCP specification in `spec/otcp/v1/` was released as `1.0.0` with the text of `1.0.0-rc.9`. This server does not change what it
 sends to OpenTune; the specification, its mock and the text of the results do. The existing test builds implement `rc.8`, so
 the new warnings and the new media folder do not show up with them (`docs/contract-changes/20261031-spec-rc9.md`).
@@ -50,8 +53,8 @@ which has not been verified against a real build. The record of the change is
 - `opentune-mcp doctor --client` knows `codex`, `agy`, `dsh` and `workbuddy`. It prints how to install the plugin, and then how to
   register the server alone. See `docs/install.md` and `docs/TROUBLESHOOTING.md` (both languages).
 - Every release says which OpenTune build it goes with. `compatibility.json` (new, at the root) is the one record, a
-  list per server version of the OpenTune builds it was checked with (test build tags, upstream commits, official
-  releases), each marked verified or "listed, not yet verified against a real build". From it are generated the version
+  list per server version of the OpenTune builds that go with it (test build tags, upstream commits, official
+  releases), each marked as checked or as "listed, not verified with this version of the server". From it are generated the version
   table of `docs/COMPATIBILITY.md`, the "Which OpenTune build to use" box of both READMEs (`npm run compat:update`; a
   unit test and `npm run compat:check` fail when they differ) and the "Works with OpenTune" section at the top of the
   release notes; `release.yml` stops before it builds anything when the version has no record. The records of `0.1.0`
@@ -70,8 +73,8 @@ which has not been verified against a real build. The record of the change is
   `gpuFirst` and the backend in use is `cpu`. `ASIO_RATE_NOT_RESTORED` (subject `{"singleton":"audioDevice"}`, `data`:
   `deviceName`, `sampleRateHz`) is carried by `audio.set` when the device type or the output device changed to ASIO and
   OpenTune could not put the previous sample rate back: the switch goes on, and the warning tells the user to check the
-  rate in the driver. The rendering text of the server is English only; the Chinese wording is in
-  `docs/TROUBLESHOOTING.zh-CN.md`.
+  rate in the driver. The rendering text of the server is English only; the Chinese wording of `BACKEND_FALLBACK`
+  is in `docs/TROUBLESHOOTING.zh-CN.md`.
 - The specification vectors `audio/set-asio-rate-not-restored`, `audio/set-asio-rate-not-needed`,
   `prefs/set-rendering-priority-fallback` and `prefs/set-rendering-priority-gpu`, with the vector members
   `given.gpu` and `given.audio.asioRateRestoreFails`.
@@ -162,27 +165,29 @@ which has not been verified against a real build. The record of the change is
   not parse it (specification section 15.1, `edit.getHistory`, `undoable`).
 - An export that finds render work still pending, including blocks waiting for a delayed retry, drains it before it
   starts; when that does not finish in time, it fails with the existing `NOT_READY` reason `export_wait_timeout`, which
-  is retryable (specification section 19 rules 6 and 7). No new reason code.
+  is retryable (specification section 19 rules 6 and 7). That is a server of `1.0.0`; the merged upstream code has no wait
+  limit, never sends this reason, and fails at once with one of the new reasons `content_unavailable`, `render_unavailable` and
+  `stretch_failed`.
 - `audio.set` does not roll back the switch when the previous ASIO sample rate cannot be restored. The earlier text,
   which called for `OpenFailed` and a rollback, is gone; `device_open_failed` stays for a device that really cannot be
   opened.
 - The descriptions of `processing.backend`, `vocoderReady`, `vocoderReconfiguring`, `renderingPriority` and
   `options.renderingPriority` say what the values mean and when they are read, and the sentence in `prefs.set` that
   ended in "and never does" is rewritten.
-- `docs/COMPATIBILITY.md` names the specification `1.0.0-rc.9` and lists the test build `synchain-test/v1.8.0-ctl.3`
+- `docs/COMPATIBILITY.md` names the specification `1.1.0` (not released; the last release is `1.0.0`) and lists the test build `synchain-test/v1.8.0-ctl.3`
   (the same OpenTune and interface as `ctl.2`, with a macOS package added). It lists what differs on the two test
   builds, which implement `rc.8`: the media folders, `track.add` (`NOT_PERSISTED`, the project not marked as changed),
   `NOT_SAVED_IN_PROJECT` (which still lists `visibleTrackCount`; the save tools keep the phrase for it), the two new
   warnings and the wait of an export for render blocks.
 - The number of visible tracks is project state, not view state: OpenTune 1.8.2 saves it in the project file and
-  restores it when the project is opened. Behaviour change: `opentune_set_tracks` with the op `reveal` (`track.add`)
-  now marks the project as changed, cannot be undone (undo reason `no_upstream_undo`, no revert recipe, warning
+  restores it when the project is opened. Behaviour change with a build that implements `rc.9` (the test builds `ctl.2` and
+  `ctl.3` behave as before): `opentune_set_tracks` with the op `reveal` (`track.add`) now marks the project as changed, cannot be undone (undo reason `no_upstream_undo`, no revert recipe, warning
   `IRREVERSIBLE`; the first sentence of the summary says it cannot be undone but does not call it destructive, because
   showing a track destroys nothing) and is no longer described as "view state, not saved";
   a client written against the earlier text that relied on the call leaving the project unchanged now sees unsaved
   changes. `track.delete` is no way back: it deletes the clips on the track and one track per request. The warning
-  `NOT_SAVED_IN_PROJECT` lists only the undo history and the preferences, so the save tools no longer say that "which
-  tracks are shown" is missing from the file. `project.open` restores the stored number, reports the tracks it showed
+  `NOT_SAVED_IN_PROJECT` lists only the undo history and the preferences, so with such a build the save tools do not say that
+  "which tracks are shown" is missing from the file. `project.open` restores the stored number, reports the tracks it showed
   as `tracksRevealed`, and leaves the project without unsaved changes. The mock follows
   (`docs/contract-changes/20261031-spec-rc9.md`).
 
@@ -223,13 +228,13 @@ which has not been verified against a real build. The record of the change is
   `scripts/mcpb-tool`. None of the packages below is in the published file (the bundle holds only the two MCP SDK
   packages, `@opentelemetry/api` and `zod`), and these updates do not change `THIRD-PARTY-NOTICES.md`.
   - Root, development only: `vite` 8.3.4 to 8.4.4 (pinned exactly; GHSA-p4f5-76q4-ffq7, a development server that could
-    be reached over the network and run remote code). `minimatch` 11.0.3 to 11.0.25 (GHSA-cf2h-pxjq-68xw,
+    be reached over the network and run remote code). `minimatch` 10.2.6 to 11.0.25 (GHSA-cf2h-pxjq-68xw,
     GHSA-c859-jr93-m5j4, GHSA-hqmv-qgp3-jx75, GHSA-3924-r96c-gp9w, and GHSA-p9q2-3w37-w9wr, GHSA-49wm-jrhm-7jr8,
     GHSA-2mvf-44v5-7m6v, GHSA-69rp-mmxg-f33g and GHSA-x3pc-7mcg-p4r2, which `npm audit` listed for 11.0.10), with
-    `@isaacs/nonrecursive-glob-match` 1.1.14 and `brace-expansion` 5.1.6; the `overrides` entry stays, because `eslint` and
+    `@isaacs/nonrecursive-glob-match` 1.1.14 and `brace-expansion` 5.1.6; it comes through a new `overrides` entry, because `eslint` and
     `typescript-eslint` ask for `^10.2` and no 10.x release has the fix. `cross-spawn` 7.0.6 to 7.1.2
-    (GHSA-ghv9-86vm-4v8m, GHSA-m6qr-m48x-3xhh, GHSA-w3gc-668g-rf8f), `semver` 7.8.5 to 7.8.6 (GHSA-rfgr-cjwv-66j6) and
-    `ws` 8.22.0 to 8.23.4 (GHSA-37g9-w4hg-h9qr) are transitive and changed in the lockfile only. The new `vite`
+    (GHSA-ghv9-86vm-4v8m, GHSA-m6qr-m48x-3xhh, GHSA-w3gc-668g-rf8f), and `semver` 7.8.5 to 7.8.6 (GHSA-rfgr-cjwv-66j6)
+    are transitive and changed in the lockfile only; `ws` 8.22.0 (GHSA-37g9-w4hg-h9qr) is no longer installed. The new `vite`
     brings `rolldown` 1.2.13 to 1.5.1 and an optional, Windows-only `napi-windows-process-start-time`; the new
     `rolldown` adds an optional `@rolldown/binding-wasm32-wasi`, installed only on wasm32. Neither of the two has an
     install script.

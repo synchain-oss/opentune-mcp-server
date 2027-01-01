@@ -18,8 +18,8 @@ SPDX-License-Identifier: MIT
 
 ### Which OpenTune build goes with which server
 
-Every release of this server is checked with the OpenTune builds below, and the release notes of each version name the
-ones that go with it. The list is generated from [`compatibility.json`](../compatibility.json), which is also what the
+The table lists the OpenTune builds that go with each release of this server; the column "Verified" says whether that
+release was checked with them. The release notes of each version name the same builds. The list is generated from [`compatibility.json`](../compatibility.json), which is also what the
 check at run time reads (see [Checking the build you run](#checking-the-build-you-run)). A build that is not in the
 list may work, but nobody has checked it with that version of the server.
 

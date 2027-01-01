@@ -234,7 +234,7 @@ macOS 测试版是 ad-hoc 签名、没有经过公证(notarize)的,所以 Gateke
 
 1. 把 zip 解压到你自己的文件夹里(例如用户主目录下),并让这些文件保持在一起:`OpenTune-AI.command`、`opentune-control.json`、`SHA256SUMS` 和 `OpenTune-ctl.app`。不要把 app 挪出这个文件夹。
 2. 手动放行一次:在 Finder 里按住 Control 点击 `OpenTune-AI.command`,选择「打开」并确认。macOS 15 及更新版本没有这个捷径:先尝试打开一次该文件,再到「系统设置 > 隐私与安全性」,滚动到关于被拦截项目的提示,选择「仍要打开」。之后如果 macOS 又拦下 `OpenTune-ctl.app`,做法相同。(发布页面上的官方 OpenTune 是另一个 app,不受影响。)
-3. 另一种做法:如果你信任这份下载(先把它与发布页面上的 `SHA256SUMS` 比对),可以自己去掉解压出的文件夹的隔离属性:`xattr -dr com.apple.quarantine <文件夹>`。本服务从不运行这条命令。
+3. 另一种做法:如果你信任这份下载(先用 `shasum -a 256 <zip>` 算出校验和,与发布页面上写的 SHA-256 比对),可以自己去掉解压出的文件夹的隔离属性:`xattr -dr com.apple.quarantine <文件夹>`。本服务从不运行这条命令。
 4. 先手动启动一次测试版,确认它能打开,再运行 `opentune-mcp doctor`,然后让助手再次启动 OpenTune。把 `OPENTUNE_MCP_OPENTUNE_PATH` 指向 `OpenTune-AI.command`(见 [Doctor OT_OPENTUNE_PATH](#doctor-ot_opentune_path))。
 
 测试版需要 Apple 芯片、macOS 13.3 或更新版本,并且在 `/Applications` 里装有官方 OpenTune 1.8.0 或更新版本(见 [Doctor OT_NO_OFFICIAL_INSTALL](#doctor-ot_no_official_install))。
@@ -249,7 +249,7 @@ macOS 测试版是 ad-hoc 签名、没有经过公证(notarize)的,所以 Gateke
 ## Skills in Codex, Antigravity and DSH
 
 - **Codex 不用 skill 就直接回答。** Codex 默认只把 skill 的名字给模型看。请运行一次 `codex features disable omit_skill_descriptions`,再开一个新会话;或者在请求里点名 skill(「用 opentune-beat-grid skill」)。
-- **Codex 一关,OpenTune 也关了。** Codex 会结束它的 MCP 服务启动的程序。请自己启动 OpenTune,让 agent 连上去。
+- **Codex 一关,OpenTune 也关了。** Codex 会结束它的 MCP 服务启动的程序。请自己启动 OpenTune(打开测试版文件夹里的 `OpenTune-AI.cmd`,macOS 上是 `OpenTune-AI.command`),让 agent 连上去。
 - **`dsh plugin` 因为没有 pnpm 而失败。** DSH 用 pnpm 安装插件:运行 `npm install -g pnpm`,打开新的终端再试。如果提示无法解析 profile bundle,请检查地址有没有加引号,结尾是不是 `&path:/plugins/opentune`。
 - **agent 启动不了 OpenTune**(`NOT_INSTALLED`)。这几个客户端从环境变量里取路径。请为你的用户设置 `OPENTUNE_MCP_OPENTUNE_PATH`,再重启客户端和它所在的终端。
 - **skill 说分析器或模型没装**,可你以前装过。它们放在 `~/.opentune-mcp/beat-grid` 和 `~/.opentune-mcp/lyrics-timeline`。如果你的在别处,把文件夹告诉 agent;脚本用 `--home` 接收它。

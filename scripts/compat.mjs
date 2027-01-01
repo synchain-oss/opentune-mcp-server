@@ -248,7 +248,7 @@ const TEXT = {
     official: (e) => `Official OpenTune \`${e.version}\``,
     verified: 'checked',
     verifiedOn: (names) => `checked on ${names.join(', ')} only`,
-    unverified: 'listed, not yet verified against a real build',
+    unverified: 'listed, not verified with this version of the server',
   },
   zh: {
     testBuild: (e) => `测试版 [\`${e.tag}\`](${FORK_RELEASES}${e.tag})${platformsText(e, 'zh')}`,
@@ -257,7 +257,7 @@ const TEXT = {
     official: (e) => `官方 OpenTune \`${e.version}\``,
     verified: '已验证',
     verifiedOn: (names) => `仅在 ${names.join('、')} 上验证过`,
-    unverified: '已列出,尚未在真实构建上验证',
+    unverified: '已列出,未用本版本的服务验证过',
   },
 };
 

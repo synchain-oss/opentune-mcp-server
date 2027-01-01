@@ -52,8 +52,8 @@ This README is about version **0.3.0**, an early release. The builds that earlie
 > **Which OpenTune build to use.** OpenTune MCP Server 0.3.0 goes with these OpenTune builds; each line says whether it was checked:
 >
 > - Test build [`synchain-test/v1.8.0-ctl.3`](https://github.com/synchain-oss/OpenTune/releases/tag/synchain-test/v1.8.0-ctl.3) (Windows x64, macOS Apple silicon): checked on Windows x64 only.
-> - Test build [`synchain-test/v1.8.0-ctl.2`](https://github.com/synchain-oss/OpenTune/releases/tag/synchain-test/v1.8.0-ctl.2) (Windows x64): listed, not yet verified against a real build.
-> - Upstream OpenTune, branch `standalone` at `86bf698`, built with the control API switched on (CMake option `OPENTUNE_ENABLE_CONTROL_API`): listed, not yet verified against a real build.
+> - Test build [`synchain-test/v1.8.0-ctl.2`](https://github.com/synchain-oss/OpenTune/releases/tag/synchain-test/v1.8.0-ctl.2) (Windows x64): listed, not verified with this version of the server.
+> - Upstream OpenTune, branch `standalone` at `86bf698`, built with the control API switched on (CMake option `OPENTUNE_ENABLE_CONTROL_API`): listed, not verified with this version of the server.
 >
 > Any other build is not covered: it may work, but nobody has checked it. An official OpenTune release without the control API does not work. `opentune_get_status` and `opentune-mcp doctor` tell you which build is running and whether it is listed. Details: [Compatibility](docs/COMPATIBILITY.md#which-opentune-build-goes-with-which-server).
 
@@ -79,7 +79,7 @@ The OpenTune VST3/ARA plug-in inside a DAW is not covered; only OpenTune Standal
 - **The unofficial test build**, a zip that you unpack to a folder outside Program Files. Check that `opentune-control.json` sits next to `OpenTune.exe`. On macOS the zip holds `OpenTune-ctl.app` and, beside it, `OpenTune-AI.command`, `opentune-control.json` and `SHA256SUMS`: unpack it into a folder of your own and keep the files together. The first start is blocked by Gatekeeper until you allow it once by hand (see [Troubleshooting](docs/TROUBLESHOOTING.md#macos-first-start-blocked-by-gatekeeper)).
 - **`OPENTUNE_MCP_OPENTUNE_PATH`** set to the absolute path of the test build's `OpenTune.exe` (on macOS: of `OpenTune-AI.command`, not of the executable inside the app). The install snippets below set it for you.
 
-Run `opentune-mcp doctor` to check all of this (it never starts OpenTune); every check it reports has a section in [docs/TROUBLESHOOTING.md](docs/TROUBLESHOOTING.md).
+Run `npx -y @synchain/opentune-mcp doctor` to check all of this (it never starts OpenTune); every check it reports has a section in [docs/TROUBLESHOOTING.md](docs/TROUBLESHOOTING.md).
 
 ## First launch
 
@@ -87,11 +87,11 @@ The first time OpenTune starts with a fresh data folder it shows a one-time welc
 
 ## Install
 
-`opentune-mcp doctor --client <claude-code|claude-desktop|cursor|codex|agy|dsh|workbuddy>` prints the configuration for a client with your own paths filled in. It only prints; it never writes a client's configuration file. The snippets below are what it prints on Windows, with `C:\Users\user\Apps\OpenTune\OpenTune.exe` standing for the path of your test build. On macOS the same commands work without the `cmd /c` wrapper and with `/Users/user/Apps/OpenTune-ctl/OpenTune-AI.command` as the path (see the macOS snippets after the Cursor example).
+`npx -y @synchain/opentune-mcp doctor --client <claude-code|claude-desktop|cursor|codex|agy|dsh|workbuddy>` prints the configuration for a client with your own paths filled in. (Where this README says `opentune-mcp`, write `npx -y @synchain/opentune-mcp`, unless you installed the package with npm.) It only prints; it never writes a client's configuration file. The snippets below are what it prints on Windows, with `C:\Users\user\Apps\OpenTune\OpenTune.exe` standing for the path of your test build. On macOS the same commands work without the `cmd /c` wrapper and with `/Users/user/Apps/OpenTune-ctl/OpenTune-AI.command` as the path (see the macOS snippets after the Cursor example).
 
 **Claude Desktop (recommended): the MCPB package.** Download `opentune-mcp-<version>.mcpb` and its `.sha256` file from the [GitHub Releases](https://github.com/synchain-oss/opentune-mcp-server/releases) page, check the checksum, open the `.mcpb` file (or drag it into Settings > Extensions) and choose Install. In the extension settings, set "OpenTune executable" to the test build's `OpenTune.exe`. Details: [docs/install.md](docs/install.md). Advanced: register the npm package by hand with `opentune-mcp doctor --client claude-desktop`.
 
-**Claude Desktop: the skills.** Claude Desktop's chat does not run the MCP server inside a Claude Code plugin, so it gets the tools from the MCPB package above. The workflow guidance comes separately: extract `opentune-skills-<version>.zip` from the same release and upload each zip in it as a skill in Claude's settings. The skills contain instructions only and act through the MCP tools, so they help where the MCPB package is installed; claude.ai in a browser has no local tools. Skills that need local tools (the `opentune-lyrics-timeline` Python runtime, the `opentune-beat-grid` analyzer it downloads) ship with the plugin only.
+**Claude Desktop: the skills.** Claude Desktop's chat does not run the MCP server inside a Claude Code plugin, so it gets the tools from the MCPB package above. The workflow guidance comes separately: extract `opentune-skills-<version>.zip` from the same release and upload each zip in it as a skill in Claude's settings. The skills contain instructions only and act through the MCP tools, so they help where the MCPB package is installed; claude.ai in a browser has no local tools. Skills that need local tools (the `opentune-lyrics-timeline` Python runtime, the `opentune-beat-grid` analyzer it downloads) ship with the plugin only. If you uploaded the skills of 0.2.0, remove them first: they are named `tuning-workflow` and `check-results` there, so the new ones do not replace them.
 
 **Claude Code (recommended): the plugin.** The plugin holds the MCP server and the skills that guide the editing workflow, and needs Node.js 22 or later on `PATH`. Run these two commands once in a terminal (they work the same in PowerShell). `--config` sets the "OpenTune executable" option to the test build's `OpenTune.exe`; leave it out to set it later in `/config`, or to use only an OpenTune that you start yourself.
 
@@ -147,7 +147,7 @@ agy plugin install https://github.com/synchain-oss/opentune-mcp-server/tree/prod
 dsh plugin --profile web add "github:synchain-oss/opentune-mcp-server#prod&path:/plugins/opentune"
 ```
 
-Set the environment variable `OPENTUNE_MCP_OPENTUNE_PATH` to the path of your test build before you start the client, or start OpenTune yourself. **In Codex, always start OpenTune yourself:** when Codex exits it closes an OpenTune that the agent started, and unsaved work is lost. More about each client, and how to register the server without the skills, is in [docs/install.md](docs/install.md#codex) and in the output of `npx -y @synchain/opentune-mcp doctor --client codex` (or `agy`, `dsh`, `workbuddy`).
+Set the environment variable `OPENTUNE_MCP_OPENTUNE_PATH` to the path of your test build before you start the client, or start OpenTune yourself. **In Codex, always start OpenTune yourself:** when Codex exits it closes an OpenTune that the agent started, and unsaved work is lost. To start it yourself, open `OpenTune-AI.cmd` in the folder of the test build (macOS: `OpenTune-AI.command`); `OpenTune.exe` opened directly has no control API. More about each client, and how to register the server without the skills, is in [docs/install.md](docs/install.md#codex) and in the output of `npx -y @synchain/opentune-mcp doctor --client codex` (or `agy`, `dsh`, `workbuddy`).
 
 **WorkBuddy: the server and the skills, one after the other.** Run `npx -y @synchain/opentune-mcp doctor --client workbuddy --full-paths` in a terminal, and paste the JSON it prints into **Add MCP** (Connectors, custom connectors), press **Trust** at `opentune`, and quit WorkBuddy completely and start it again if the server does not show. Then unpack [`opentune-plugin.zip`](https://github.com/synchain-oss/opentune-mcp-server/releases/latest) and copy the four folders in its `skills` folder into `~/.workbuddy-ai/skills` (the edition for China: `~/.workbuddy/skills`). Details, and the shorter way for accounts that have a plugin page: [docs/install.md](docs/install.md#workbuddy).
 

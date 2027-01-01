@@ -52,8 +52,8 @@ OpenTune MCP Server 是由 [Synchain](https://www.synchain.cn/zh) 主导的开�
 > **该用哪个 OpenTune 构建。** OpenTune MCP Server 0.3.0 配套下列 OpenTune 构建;每一行写明是否检查过:
 >
 > - 测试版 [`synchain-test/v1.8.0-ctl.3`](https://github.com/synchain-oss/OpenTune/releases/tag/synchain-test/v1.8.0-ctl.3)(Windows x64、macOS Apple 芯片):仅在 Windows x64 上验证过。
-> - 测试版 [`synchain-test/v1.8.0-ctl.2`](https://github.com/synchain-oss/OpenTune/releases/tag/synchain-test/v1.8.0-ctl.2)(Windows x64):已列出,尚未在真实构建上验证。
-> - 上游 OpenTune 的 `standalone` 分支,提交 `86bf698`,打开控制接口后构建(CMake 选项 `OPENTUNE_ENABLE_CONTROL_API`):已列出,尚未在真实构建上验证。
+> - 测试版 [`synchain-test/v1.8.0-ctl.2`](https://github.com/synchain-oss/OpenTune/releases/tag/synchain-test/v1.8.0-ctl.2)(Windows x64):已列出,未用本版本的服务验证过。
+> - 上游 OpenTune 的 `standalone` 分支,提交 `86bf698`,打开控制接口后构建(CMake 选项 `OPENTUNE_ENABLE_CONTROL_API`):已列出,未用本版本的服务验证过。
 >
 > 其他构建不在覆盖范围内:可能能用,但没有人检查过。没有控制接口的官方 OpenTune 发布版不能用。`opentune_get_status` 与 `opentune-mcp doctor` 会告诉你正在运行的是哪个构建、它是否在清单里。详见[兼容性说明](docs/COMPATIBILITY.md#which-opentune-build-goes-with-which-server)。
 
@@ -79,7 +79,7 @@ DAW 内的 OpenTune VST3/ARA 插件不在范围内,只覆盖 OpenTune 独立版�
 - **非官方测试版**,是一个 zip,解压到 Program Files 之外的文件夹。确认 `opentune-control.json` 就在 `OpenTune.exe` 旁边。macOS 上的 zip 里是 `OpenTune-ctl.app`,以及放在它旁边的 `OpenTune-AI.command`、`opentune-control.json` 和 `SHA256SUMS`:请解压到你自己的文件夹,并让这些文件保持在一起。Gatekeeper 会拦下第一次启动,需要你手动放行一次(见[排障](docs/TROUBLESHOOTING.zh-CN.md#macos-first-start-blocked-by-gatekeeper))。
 - **`OPENTUNE_MCP_OPENTUNE_PATH`** 设为测试版里 `OpenTune.exe` 的绝对路径(macOS 上:`OpenTune-AI.command` 的路径,不是 app 里面那个可执行文件)。下面的安装片段会替你设好。
 
-运行 `opentune-mcp doctor` 可以检查以上全部(它不会启动 OpenTune);它报告的每一项检查在 [docs/TROUBLESHOOTING.zh-CN.md](docs/TROUBLESHOOTING.zh-CN.md) 里都有对应小节。
+运行 `npx -y @synchain/opentune-mcp doctor` 可以检查以上全部(它不会启动 OpenTune);它报告的每一项检查在 [docs/TROUBLESHOOTING.zh-CN.md](docs/TROUBLESHOOTING.zh-CN.md) 里都有对应小节。
 
 ## 首次启动
 
@@ -87,11 +87,11 @@ OpenTune 在全新数据目录下首次启动时,会弹出一次「首次引导�
 
 ## 安装
 
-`opentune-mcp doctor --client <claude-code|claude-desktop|cursor|codex|agy|dsh|workbuddy>` 会打印该客户端的配置,并填好你自己的路径;它只打印,从不写客户端的配置文件。下面的片段就是它在 Windows 上打印的内容,其中 `C:\Users\user\Apps\OpenTune\OpenTune.exe` 代表你的测试版路径。在 macOS 上,同样的命令去掉 `cmd /c`,路径换成 `/Users/user/Apps/OpenTune-ctl/OpenTune-AI.command`(见 Cursor 示例之后的 macOS 片段)。
+`npx -y @synchain/opentune-mcp doctor --client <claude-code|claude-desktop|cursor|codex|agy|dsh|workbuddy>` 会打印该客户端的配置,并填好你自己的路径;它只打印,从不写客户端的配置文件。(本 README 里写 `opentune-mcp` 的地方,没有用 npm 安装过这个包的话,都请写成 `npx -y @synchain/opentune-mcp`。)下面的片段就是它在 Windows 上打印的内容,其中 `C:\Users\user\Apps\OpenTune\OpenTune.exe` 代表你的测试版路径。在 macOS 上,同样的命令去掉 `cmd /c`,路径换成 `/Users/user/Apps/OpenTune-ctl/OpenTune-AI.command`(见 Cursor 示例之后的 macOS 片段)。
 
 **Claude Desktop(首推):MCPB 包。** 从 [GitHub Releases](https://github.com/synchain-oss/opentune-mcp-server/releases) 页面下载 `opentune-mcp-<version>.mcpb` 与对应的 `.sha256` 文件,核对校验和,打开 `.mcpb` 文件(或拖进 设置 > 扩展)并选择安装。在扩展设置里把「OpenTune executable」设为测试版的 `OpenTune.exe`。详见 [docs/install.md](docs/install.md)。进阶:用 `opentune-mcp doctor --client claude-desktop` 手动注册 npm 包。
 
-**Claude Desktop:skills。** Claude Desktop 的聊天不会运行 Claude Code 插件里的 MCP 服务,所以它的工具来自上面的 MCPB 包。工作流程指引另行提供:从同一个 Release 解压 `opentune-skills-<version>.zip`,把里面的每个 zip 分别作为 skill 上传到 Claude 的设置里。这些 skill 只是说明,实际操作要经 MCP 工具完成,所以在装了 MCPB 包的地方才有用;浏览器里的 claude.ai 没有本机工具。需要本机工具的 skill(`opentune-lyrics-timeline` 的 Python 运行时、`opentune-beat-grid` 下载的分析器)只随插件提供。
+**Claude Desktop:skills。** Claude Desktop 的聊天不会运行 Claude Code 插件里的 MCP 服务,所以它的工具来自上面的 MCPB 包。工作流程指引另行提供:从同一个 Release 解压 `opentune-skills-<version>.zip`,把里面的每个 zip 分别作为 skill 上传到 Claude 的设置里。这些 skill 只是说明,实际操作要经 MCP 工具完成,所以在装了 MCPB 包的地方才有用;浏览器里的 claude.ai 没有本机工具。需要本机工具的 skill(`opentune-lyrics-timeline` 的 Python 运行时、`opentune-beat-grid` 下载的分析器)只随插件提供。如果你上传过 0.2.0 的 skill,请先删掉:它们在那个版本里叫 `tuning-workflow` 和 `check-results`,新的不会覆盖它们。
 
 **Claude Code(首推):插件。** 插件包含 MCP 服务和指导修音流程的 skill,需要 `PATH` 上有 Node.js 22 或更新版本。在终端里运行下面两条命令一次(PowerShell 里写法相同)。`--config` 把「OpenTune executable」选项设为测试版的 `OpenTune.exe`;不写的话,可以之后在 `/config` 里设置,或者只使用你自己启动的 OpenTune。
 
@@ -147,7 +147,7 @@ agy plugin install https://github.com/synchain-oss/opentune-mcp-server/tree/prod
 dsh plugin --profile web add "github:synchain-oss/opentune-mcp-server#prod&path:/plugins/opentune"
 ```
 
-启动客户端之前,把环境变量 `OPENTUNE_MCP_OPENTUNE_PATH` 设为测试版的路径,或者自己启动 OpenTune。**用 Codex 时请始终自己启动 OpenTune:** Codex 退出时会一起关掉由 agent 启动的 OpenTune,没保存的内容就丢了。各客户端的更多说明,以及不装 skill、只注册服务的做法,见 [docs/install.md](docs/install.md#codex) 和 `npx -y @synchain/opentune-mcp doctor --client codex`(或 `agy`、`dsh`、`workbuddy`)的输出。
+启动客户端之前,把环境变量 `OPENTUNE_MCP_OPENTUNE_PATH` 设为测试版的路径,或者自己启动 OpenTune。**用 Codex 时请始终自己启动 OpenTune:** Codex 退出时会一起关掉由 agent 启动的 OpenTune,没保存的内容就丢了。自己启动时,请打开测试版文件夹里的 `OpenTune-AI.cmd`(macOS 上是 `OpenTune-AI.command`);直接打开 `OpenTune.exe` 是没有控制接口的。各客户端的更多说明,以及不装 skill、只注册服务的做法,见 [docs/install.md](docs/install.md#codex) 和 `npx -y @synchain/opentune-mcp doctor --client codex`(或 `agy`、`dsh`、`workbuddy`)的输出。
 
 **WorkBuddy:先加服务,再加 skill。** 在终端里运行 `npx -y @synchain/opentune-mcp doctor --client workbuddy --full-paths`,把它打印的 JSON 填进「连接器 → 自定义连接器」里的**添加 MCP**,在 `opentune` 那一行点**信任**;如果列表里没有出现,就完全退出 WorkBuddy 再打开。然后解压 [`opentune-plugin.zip`](https://github.com/synchain-oss/opentune-mcp-server/releases/latest),把其中 `skills` 文件夹里的四个文件夹复制到 `~/.workbuddy-ai/skills`(国内版是 `~/.workbuddy/skills`)。细节,以及有插件页的账号可用的更短做法,见 [docs/install.md](docs/install.md#workbuddy)。
 

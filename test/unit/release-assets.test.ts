@@ -93,7 +93,7 @@ describe('releaseNotes', () => {
     expect(notes.indexOf('### Works with OpenTune')).toBeLessThan(notes.indexOf('| File |'));
     expect(notes).toContain('synchain-test/v1.8.0-ctl.3');
     expect(notes).toContain('86bf698');
-    expect(notes).toContain('listed, not yet verified against a real build');
+    expect(notes).toContain('listed, not verified with this version of the server');
     // The record of another version is not mixed in.
     expect(notes).not.toContain('ctl.1');
   });

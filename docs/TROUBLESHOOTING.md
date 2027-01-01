@@ -406,7 +406,7 @@ of this server, which never starts anything but the file you configured and neve
    and later that shortcut is gone: try to open the file once, then open System Settings > Privacy & Security, scroll
    to the message about the blocked item and choose Open Anyway. The same applies if macOS blocks `OpenTune-ctl.app`
    afterwards. (The official OpenTune from the release page is a different app and is not affected.)
-3. As an alternative, if you trust the download (compare it with the `SHA256SUMS` file of the release first), remove
+3. As an alternative, if you trust the download (first compare the output of `shasum -a 256 <zip>` with the SHA-256 on the release page), remove
    the quarantine attribute of the unpacked folder yourself: `xattr -dr com.apple.quarantine <the folder>`. This
    server never runs that command.
 4. Start the test build once by hand to see that it opens, then run `opentune-mcp doctor` and ask the assistant to
@@ -431,7 +431,8 @@ The test build needs macOS 13.3 or later on Apple silicon, and the official Open
 - **Codex answers without the skill.** By default Codex shows the model only the names of the skills. Run
   `codex features disable omit_skill_descriptions` once and start a new session, or name the skill in the request ("use the
   opentune-beat-grid skill").
-- **OpenTune closes when Codex closes.** Codex ends the programs that its MCP servers started. Start OpenTune yourself and let
+- **OpenTune closes when Codex closes.** Codex ends the programs that its MCP servers started. Start OpenTune yourself (open
+  `OpenTune-AI.cmd` in the folder of the test build; macOS: `OpenTune-AI.command`) and let
   the agent connect to it.
 - **`dsh plugin` fails because pnpm is missing.** DSH installs plugins with pnpm: run `npm install -g pnpm`, open a new
   terminal and try again. If the message says that a profile bundle cannot be resolved, check that the address is in
