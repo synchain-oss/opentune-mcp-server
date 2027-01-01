@@ -61,7 +61,11 @@ const PROTOCOL_MAJOR = 1;
 const RETRY: NextStep = { actor: 'agent', tool: 'opentune_get_status', message: '' };
 const later = (message: string): NextStep => ({ ...RETRY, message });
 const user = (message: string): NextStep => ({ actor: 'user', message });
-const RESTART = 'Ask the user to restart OpenTune with the control API, then check the status again.';
+/** How the user starts OpenTune with the control API: the test build brings a file for it, a self-built one does not. */
+const START_FILE =
+  'OpenTune-AI.cmd (macOS: OpenTune-AI.command) in the folder of the test build, or with the option --control-api for a ' +
+  'build without that file';
+const RESTART = `Ask the user to restart OpenTune with ${START_FILE}, then check the status again.`;
 
 /** Summary sentence and default next step of each state. */
 export const STATUS_TEXT: Readonly<Record<StatusState, { readonly summary: string; readonly step: NextStep }>> = {
@@ -85,8 +89,8 @@ export const STATUS_TEXT: Readonly<Record<StatusState, { readonly summary: strin
     summary: 'OpenTune is running without the control API.',
     step: user(
       'Ask the user to save their work and quit OpenTune, then start it again with opentune_launch (or the user ' +
-        'opens OpenTune-AI.cmd, on macOS OpenTune-AI.command, in the folder of the test build; the OpenTune executable ' +
-        'opened directly has no control API). Never close OpenTune yourself.',
+        `starts it with ${START_FILE}; the OpenTune executable opened directly has no control API). Never close ` +
+        'OpenTune yourself.',
     ),
   },
   NOT_RUNNING: {
@@ -108,8 +112,7 @@ export const STATUS_TEXT: Readonly<Record<StatusState, { readonly summary: strin
     summary: 'No OpenTune build with the control API is configured for this server.',
     step: user(
       'Ask the user to set OPENTUNE_MCP_OPENTUNE_PATH to the absolute path of an OpenTune executable with the control ' +
-        'API ("opentune-mcp doctor" checks the setup), or to start such a build with OpenTune-AI.cmd (macOS: ' +
-        'OpenTune-AI.command) in its folder.',
+        `API ("opentune-mcp doctor" checks the setup), or to start such a build with ${START_FILE}.`,
     ),
   },
   WSL_UNSUPPORTED_RUNTIME: {

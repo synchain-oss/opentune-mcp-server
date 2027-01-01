@@ -228,7 +228,8 @@ describe('versions of the server', () => {
 
   it('can be a pre-release: a file with such a record is read, rendered and tabled', () => {
     const file = parseCompatibility(withRecords('1.2.0-rc.1', '1.2.0')) as Data;
-    expect(file.records.map((r) => r.server).slice(-4)).toEqual(['0.3.0', '1.2.0-rc.1', '1.2.0', UNRELEASED]);
+    const before = preparing().records.map((r) => r.server);
+    expect(file.records.map((r) => r.server)).toEqual([...before.slice(0, -1), '1.2.0-rc.1', '1.2.0', UNRELEASED]);
     const en = renderReleaseSection(file, '1.2.0-rc.1');
     expect(en).toContain('OpenTune MCP Server 1.2.0-rc.1 (OTCP specification `1.0.0-rc.8`)');
     expect(en).not.toContain('1.2.0 (OTCP');

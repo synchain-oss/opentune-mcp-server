@@ -175,10 +175,18 @@ describe('opentune_get_status', () => {
   });
 
   it('names the file that starts OpenTune with the control API when the user has to start it', () => {
-    for (const state of ['RUNNING_WITHOUT_API', 'NOT_INSTALLED'] as const) {
-      const { message } = STATUS_TEXT[state].step;
-      expect(message, state).toContain('OpenTune-AI.cmd');
-      expect(message, state).toContain('OpenTune-AI.command');
+    const steps = {
+      RUNNING_WITHOUT_API: STATUS_TEXT.RUNNING_WITHOUT_API.step,
+      NOT_INSTALLED: STATUS_TEXT.NOT_INSTALLED.step,
+      instance_unverified: STATUS_REASON_STEPS['NOT_READY/instance_unverified'],
+      auth_failed: STATUS_REASON_STEPS['NOT_READY/auth_failed'],
+    };
+    for (const [name, step] of Object.entries(steps)) {
+      const message = step?.message;
+      expect(message, name).toContain('OpenTune-AI.cmd');
+      expect(message, name).toContain('OpenTune-AI.command');
+      // A build the user made from the source has no such file.
+      expect(message, name).toContain('--control-api');
     }
   });
 

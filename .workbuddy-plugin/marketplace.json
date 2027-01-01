@@ -23,8 +23,8 @@
       "category": "audio",
       "source": {
         "source": "archive",
-        "url": "https://github.com/synchain-oss/opentune-mcp-server/releases/download/v0.2.0/opentune-plugin.zip",
-        "sha256": "8d6646d0a7a43bac5ed7287594bbd7779b4db987ec9bf9fc98e3d9c79bec1f63"
+        "url": "https://github.com/synchain-oss/opentune-mcp-server/releases/download/v0.3.0/opentune-plugin.zip",
+        "sha256": "ee942e439aca10e8a0631e2775fb13fc73babaa2c5035c05d892103e1d0893e8"
       }
     }
   ]

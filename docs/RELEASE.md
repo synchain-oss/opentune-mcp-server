@@ -72,8 +72,7 @@ Every file comes with a `.sha256` file, and the release notes list the same dige
    the npm package is a separate, approved step and not part of `release.yml` yet.
 7. After publishing, point `.workbuddy-plugin/marketplace.json` at the new release: the version in `url`, and in `sha256`
    the digest from `opentune-plugin.zip.sha256`. Until this change is on the default branch, WorkBuddy keeps installing
-   the release named there through its plugin page. While that is `v0.2.0`, its skills are the ones written for Claude Code only; when it
-   moves on, take the sentence about 0.2.0 out of the WorkBuddy section of `docs/install.md` as well.
+   the release named there through its plugin page.
    Everybody else on WorkBuddy takes the skills out of `opentune-plugin.zip` of the latest release (`docs/install.md`).
 
 ### Which OpenTune build goes with this release
@@ -96,8 +95,9 @@ run on all the `platforms` of the build. Three things are made from it:
 To prepare a release, change `unreleased` into the new version number (and the builds it was checked with), run
 `npm run compat:update`, and commit the file together with the regenerated blocks. `release.yml` stops before it builds
 anything when `compatibility.json` has no record for the version of `package.json`, or when a generated block is out of
-date, so a release cannot go out without saying which OpenTune it goes with. After the release, add a new `unreleased`
-record for the next one. The `note` of an entry is plain text in English (printable ASCII, no `|`, at most 300
+date, so a release cannot go out without saying which OpenTune it goes with. Add a new `unreleased`
+record when work on the next version changes `package.json` or the builds it goes with, not right after the release: the box
+in the READMEs shows the last record, and the front page should name the builds of the version that people can install. The `note` of an entry is plain text in English (printable ASCII, no `|`, at most 300
 characters): it goes into a table. Releases that were made before this file existed have their records written from
 what they shipped with; their release notes are edited by hand (`gh release edit`) by a maintainer.
 
