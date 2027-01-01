@@ -10,7 +10,8 @@ Code plugin and the skills for Claude Desktop are described under Install in the
 follows separately.
 
 `opentune-mcp doctor --client <claude-code|claude-desktop|cursor|codex|agy|dsh|workbuddy>` prints the configuration for a
-client with your own paths filled in. It only prints; it never writes a client's configuration file.
+client with your own paths filled in. It only prints; it never writes a client's configuration file. `opentune-mcp` is the
+server's own command: when you did not install the package with npm, write `npx -y @synchain/opentune-mcp` instead, here and below.
 
 ## Claude Desktop: MCPB package (recommended)
 
@@ -59,11 +60,8 @@ Run `opentune-mcp doctor --client cursor` and put the printed JSON into `~/.curs
 
 ## The plugin in Codex, Antigravity, DSH and WorkBuddy
 
-These steps need the first release after 0.2.0; with 0.2.0 they do not work.
-
 One folder, `plugins/opentune`, is the plugin for every client: the four skills are shared, and each client has a small
-manifest of its own that starts the MCP server. In the commands below, `opentune-mcp` is the server's own command. When you
-did not install it with npm, write `npx -y @synchain/opentune-mcp` instead. What is the same everywhere:
+manifest of its own that starts the MCP server. What is the same everywhere:
 
 - **Requirements.** Node.js 22 or later on the `PATH` of the client. In Codex, Antigravity and DSH the server comes from npm
   (`npx -y @synchain/opentune-mcp`), so the first start downloads it. The same holds for the JSON for WorkBuddy; the package for
@@ -72,6 +70,9 @@ did not install it with npm, write `npx -y @synchain/opentune-mcp` instead. What
   `OPENTUNE_MCP_OPENTUNE_PATH` for your user (Windows: `setx OPENTUNE_MCP_OPENTUNE_PATH "C:\Users\user\Apps\OpenTune\OpenTune.exe"`)
   and restart the client and its terminal, or start OpenTune yourself. Without the variable the agent can use an OpenTune
   that runs, but cannot start one.
+- **Starting OpenTune yourself** means opening `OpenTune-AI.cmd` in the folder of the test build (macOS:
+  `OpenTune-AI.command`), which passes `--control-api`. `OpenTune.exe` opened directly has no control API, and the agent
+  cannot reach it ([`RUNNING_WITHOUT_API`](TROUBLESHOOTING.md#status-running_without_api)).
 - **The skills** are named `opentune-tuning-workflow`, `opentune-check-results`, `opentune-beat-grid` and
   `opentune-lyrics-timeline`. The last two run programs on your computer: the agent asks before it downloads them, and the
   client asks before it runs a command or lets one use the network. Their files are kept in `~/.opentune-mcp/beat-grid` and
@@ -93,7 +94,7 @@ codex features disable omit_skill_descriptions
   in every request, for example "use the opentune-beat-grid skill".
 
 - **Start OpenTune yourself.** Codex ends the programs that an MCP server started when it exits, an OpenTune that the agent
-  launched included. Unsaved work in it is lost.
+  launched included. Unsaved work in it is lost. Open `OpenTune-AI.cmd` in the folder of the test build, not `OpenTune.exe`.
 - **Downloads.** The default sandbox gives commands no network and lets them write only in the workspace, so Codex asks for
   your approval when a skill installs its analyzer or its models.
 - Without the skills: `opentune-mcp doctor --client codex --full-paths` prints the block for `~/.codex/config.toml`. Keep
@@ -130,7 +131,7 @@ China uses `~/.workbuddy`, so replace the folder name below.
 2. **The skills.** Download `opentune-plugin.zip` from the [latest release](https://github.com/synchain-oss/opentune-mcp-server/releases/latest)
    and unpack it. Copy the four folders in its `skills` folder (`opentune-...`) into `~/.workbuddy-ai/skills`. You can also upload
    them one at a time on the skills page, as a folder or as a zip. The upload refuses a skill whose name exists already, so remove
-   the old one first when you update. Use a release after 0.2.0: the skills of 0.2.0 were written for Claude Code only.
+   the old one first when you update.
 
 **With a plugin page** one step does both: choose + there, enter the marketplace address `synchain-oss/opentune-mcp-server`, and
 install `opentune`. The entry there names one fixed release. While that is 0.2.0, whose skills are for Claude Code only, use

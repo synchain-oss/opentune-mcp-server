@@ -26,6 +26,13 @@ vi.mock('../../src/version.js', () => ({
     return bundle.version;
   },
 }));
+// Right after a release the file has no record named "unreleased": the tests add one, a copy of the newest.
+vi.mock('../../compatibility.json', async (importOriginal) => {
+  const { default: file } = await importOriginal<{ default: { records: { server: string }[] } }>();
+  const newest = file.records.at(-1);
+  const next = newest === undefined || newest.server === 'unreleased' ? [] : [{ ...newest, server: 'unreleased' }];
+  return { default: { ...file, records: [...file.records, ...next] } };
+});
 beforeEach(() => {
   bundle.version = '9.9.9';
 });
@@ -269,7 +276,7 @@ describe('opentune-mcp doctor: OT_BUILD_PAIRING', () => {
     announce(deps, 301, CTL3);
     const result = await check(deps);
     expect(result?.status).toBe('pass');
-    expect(result?.message).toContain('Compared with the builds version 0.2.0 of the server was checked with');
+    expect(result?.message).toContain('Compared with the builds that go with version 0.2.0 of the server:');
     expect(result?.message).toContain(
       '301.json: OpenTune "1.8.0", commit 54dbed255210, tag "synchain-test/v1.8.0-ctl.3"',
     );
@@ -284,7 +291,7 @@ describe('opentune-mcp doctor: OT_BUILD_PAIRING', () => {
     expect(result?.status).toBe('pass');
     expect(result?.message).toContain('this (not yet released) version');
     expect(result?.message).toContain('302.json: OpenTune "1.8.2", commit 86bf69880051, tag none');
-    expect(result?.message).toContain('not yet verified against a real build');
+    expect(result?.message).toContain('this version was not checked with it on this platform');
     expect(result?.message).not.toContain('NOT in the list');
     expect(result?.message).not.toContain('one of the builds this version was checked with');
   });
@@ -297,7 +304,7 @@ describe('opentune-mcp doctor: OT_BUILD_PAIRING', () => {
     announce({ discovery }, 301, CTL3);
     const result = await check(deps);
     expect(result?.status).toBe('pass');
-    expect(result?.message).toContain('not yet verified against a real build on this platform');
+    expect(result?.message).toContain('this version was not checked with it on this platform');
     expect(result?.message).not.toContain('one of the builds this version was checked with');
   });
 

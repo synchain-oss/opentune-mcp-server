@@ -174,6 +174,14 @@ describe('opentune_get_status', () => {
     expectState(await getStatus(ctx, undefined), 'RUNNING_WITHOUT_API', null);
   });
 
+  it('names the file that starts OpenTune with the control API when the user has to start it', () => {
+    for (const state of ['RUNNING_WITHOUT_API', 'NOT_INSTALLED'] as const) {
+      const { message } = STATUS_TEXT[state].step;
+      expect(message, state).toContain('OpenTune-AI.cmd');
+      expect(message, state).toContain('OpenTune-AI.command');
+    }
+  });
+
   it('reports WSL before anything else', async () => {
     const ctx = context(dir());
     const wsl = { ...ctx, platform: 'linux' as const, env: { ...ctx.env, WSL_DISTRO_NAME: 'Ubuntu' } };

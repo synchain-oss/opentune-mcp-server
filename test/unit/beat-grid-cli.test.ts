@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: Copyright (c) 2026 Synchain
 // SPDX-License-Identifier: MIT
 
-// The command line of the beat-grid skill: per-command help, the data folder (--home before the
+// The command line of the opentune-beat-grid skill: per-command help, the data folder (--home before the
 // environment, then one default folder), the merge options and --summary of the timing plan, the notes
 // file written by opentune_get_notes, a start through a linked folder, and SKILL.md itself (every command
 // it shows works in every client and parses, the thresholds it names are the ones the script uses). All

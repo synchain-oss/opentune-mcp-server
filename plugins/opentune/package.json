@@ -1,6 +1,6 @@
 {
   "name": "@synchain/opentune-plugin",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "private": true,
   "description": "The OpenTune plugin as a DeepSeek Harness (DSH) bundle: the MCP server and its skills. Installed from the Git repository, not from npm.",
   "license": "MIT",

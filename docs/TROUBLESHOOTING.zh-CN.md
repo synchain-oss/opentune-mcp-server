@@ -28,13 +28,13 @@ OpenTune 使用的控制协议版本本服务不支持。请更新 OpenTune 或�
 
 ### Status RUNNING_WITHOUT_API
 
-OpenTune 在运行,但没有控制接口:它启动时没带 `--control-api`(或 `OPENTUNE_CONTROL_API=1`),或者该构建没有控制接口。`opentune_launch` 启动、且 30 秒内没有宣告控制接口的进程也算在这里。请保存工作,退出 OpenTune,再用 `opentune_launch` 重新启动(或自己带选项启动带接口的构建)。此类进程在运行时,`opentune_launch` 什么也不会启动,本服务也从不关闭 OpenTune。
+OpenTune 在运行,但没有控制接口:它启动时没带 `--control-api`(或 `OPENTUNE_CONTROL_API=1`),或者该构建没有控制接口。`opentune_launch` 启动、且 30 秒内没有宣告控制接口的进程也算在这里。请保存工作,退出 OpenTune,再用 `opentune_launch` 重新启动(或自己打开测试版文件夹里的 `OpenTune-AI.cmd`;直接打开 `OpenTune.exe` 是没有控制接口的)。此类进程在运行时,`opentune_launch` 什么也不会启动,本服务也从不关闭 OpenTune。
 
 服务按进程名找到这样的进程:Windows 上是 `OpenTune.exe`,macOS 上是 `OpenTune`(app 包内的可执行文件,官方 app 与测试版同名)。所以在 macOS 上,官方 OpenTune.app 也算在内;双击 `OpenTune-ctl.app` 打开的测试版同样算,因为这样启动时没有控制接口。请退出它,再用 `OpenTune-AI.command` 或 `opentune_launch` 启动测试版。
 
 ### Status NOT_RUNNING
 
-配置的 OpenTune 构建带有控制接口,但没有在运行。`opentune_launch` 会启动它(见 [Starting OpenTune](#starting-opentune));你也可以自己带 `--control-api` 启动。
+配置的 OpenTune 构建带有控制接口,但没有在运行。`opentune_launch` 会启动它(见 [Starting OpenTune](#starting-opentune));你也可以自己打开测试版文件夹里的 `OpenTune-AI.cmd`(macOS 上是 `OpenTune-AI.command`),它会带上 `--control-api`。
 
 `reason` 为 `launch_exited` 时,`opentune_launch` 启动的 OpenTune 在控制接口可用之前就退出了。请手动启动看看发生了什么,并运行 `opentune-mcp doctor`。在 macOS 上,被 Gatekeeper 拦下的测试版可能这样结束,也可能一直不宣告自己(`launch_timeout`);见 [macOS: first start blocked by Gatekeeper](#macos-first-start-blocked-by-gatekeeper)。
 
@@ -196,7 +196,7 @@ OpenTune 宣告运行中实例的目录必须可读。在带控制接口的 Open
 
 ### Doctor OT_BUILD_PAIRING
 
-把正在运行的 OpenTune 与本版本服务检查过的构建对照(`compatibility.json` 里本服务版本自己的那条记录,版本尚未发布时用 `unreleased` 那条,即 [COMPATIBILITY.md](COMPATIBILITY.md#which-opentune-build-goes-with-which-server)(英文)里的表)。它像 `OT_DISCOVERY_DIR` 一样读取发现文件,所以崩溃的 OpenTune 留下的文件也会列出来;它不启动任何东西。`pass` 且写着 "Not checked" 表示还没有带控制接口的 OpenTune 宣告自己:请先启动它再运行 doctor。每个实例一行,给出该构建报告的版本、提交、标签和发行标签(只显示可打印 ASCII,过长会截断),并说明它是检查过的构建之一、已列出但尚未在本平台验证(两者都是 `pass`),还是不在清单里或既没有提交也没有标签(`warn`)。警告不是错误:服务照常与该构建工作,每个工具读的都是构建自己报告的内容。如果出现说不通的失败,请改用清单里的构建;如何识别一个构建见 [Checking the build you run](COMPATIBILITY.md#checking-the-build-you-run)(英文)。
+把正在运行的 OpenTune 与本版本服务配套的构建对照(`compatibility.json` 里本服务版本自己的那条记录,版本尚未发布时用 `unreleased` 那条,即 [COMPATIBILITY.md](COMPATIBILITY.md#which-opentune-build-goes-with-which-server)(英文)里的表)。它像 `OT_DISCOVERY_DIR` 一样读取发现文件,所以崩溃的 OpenTune 留下的文件也会列出来;它不启动任何东西。`pass` 且写着 "Not checked" 表示还没有带控制接口的 OpenTune 宣告自己:请先启动它再运行 doctor。每个实例一行,给出该构建报告的版本、提交、标签和发行标签(只显示可打印 ASCII,过长会截断),并说明它是检查过的构建之一、已列出、但本版本没有在本平台上用它检查过(两者都是 `pass`),还是不在清单里或既没有提交也没有标签(`warn`)。警告不是错误:服务照常与该构建工作,每个工具读的都是构建自己报告的内容。如果出现说不通的失败,请改用清单里的构建;如何识别一个构建见 [Checking the build you run](COMPATIBILITY.md#checking-the-build-you-run)(英文)。
 
 ### Doctor OT_OPENTUNE_PATH
 
@@ -234,7 +234,7 @@ macOS 测试版是 ad-hoc 签名、没有经过公证(notarize)的,所以 Gateke
 
 1. 把 zip 解压到你自己的文件夹里(例如用户主目录下),并让这些文件保持在一起:`OpenTune-AI.command`、`opentune-control.json`、`SHA256SUMS` 和 `OpenTune-ctl.app`。不要把 app 挪出这个文件夹。
 2. 手动放行一次:在 Finder 里按住 Control 点击 `OpenTune-AI.command`,选择「打开」并确认。macOS 15 及更新版本没有这个捷径:先尝试打开一次该文件,再到「系统设置 > 隐私与安全性」,滚动到关于被拦截项目的提示,选择「仍要打开」。之后如果 macOS 又拦下 `OpenTune-ctl.app`,做法相同。(发布页面上的官方 OpenTune 是另一个 app,不受影响。)
-3. 另一种做法:如果你信任这份下载(先把它与发布页面上的 `SHA256SUMS` 比对),可以自己去掉解压出的文件夹的隔离属性:`xattr -dr com.apple.quarantine <文件夹>`。本服务从不运行这条命令。
+3. 另一种做法:如果你信任这份下载(先用 `shasum -a 256 <zip>` 算出校验和,与发布页面上写的 SHA-256 比对),可以自己去掉解压出的文件夹的隔离属性:`xattr -dr com.apple.quarantine <文件夹>`。本服务从不运行这条命令。
 4. 先手动启动一次测试版,确认它能打开,再运行 `opentune-mcp doctor`,然后让助手再次启动 OpenTune。把 `OPENTUNE_MCP_OPENTUNE_PATH` 指向 `OpenTune-AI.command`(见 [Doctor OT_OPENTUNE_PATH](#doctor-ot_opentune_path))。
 
 测试版需要 Apple 芯片、macOS 13.3 或更新版本,并且在 `/Applications` 里装有官方 OpenTune 1.8.0 或更新版本(见 [Doctor OT_NO_OFFICIAL_INSTALL](#doctor-ot_no_official_install))。
@@ -249,7 +249,7 @@ macOS 测试版是 ad-hoc 签名、没有经过公证(notarize)的,所以 Gateke
 ## Skills in Codex, Antigravity and DSH
 
 - **Codex 不用 skill 就直接回答。** Codex 默认只把 skill 的名字给模型看。请运行一次 `codex features disable omit_skill_descriptions`,再开一个新会话;或者在请求里点名 skill(「用 opentune-beat-grid skill」)。
-- **Codex 一关,OpenTune 也关了。** Codex 会结束它的 MCP 服务启动的程序。请自己启动 OpenTune,让 agent 连上去。
+- **Codex 一关,OpenTune 也关了。** Codex 会结束它的 MCP 服务启动的程序。请自己启动 OpenTune(打开测试版文件夹里的 `OpenTune-AI.cmd`,macOS 上是 `OpenTune-AI.command`),让 agent 连上去。
 - **`dsh plugin` 因为没有 pnpm 而失败。** DSH 用 pnpm 安装插件:运行 `npm install -g pnpm`,打开新的终端再试。如果提示无法解析 profile bundle,请检查地址有没有加引号,结尾是不是 `&path:/plugins/opentune`。
 - **agent 启动不了 OpenTune**(`NOT_INSTALLED`)。这几个客户端从环境变量里取路径。请为你的用户设置 `OPENTUNE_MCP_OPENTUNE_PATH`,再重启客户端和它所在的终端。
 - **skill 说分析器或模型没装**,可你以前装过。它们放在 `~/.opentune-mcp/beat-grid` 和 `~/.opentune-mcp/lyrics-timeline`。如果你的在别处,把文件夹告诉 agent;脚本用 `--home` 接收它。

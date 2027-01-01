@@ -110,7 +110,7 @@ export function releaseNotes(version, digests, compatibility) {
     '| --- | --- | --- |',
     row(
       names.plugin,
-      'Claude Code plugin: the MCP server and its skills. Claude Code downloads it through the marketplace.',
+      'The plugin: the MCP server and its skills. Claude Code downloads it through the marketplace; for WorkBuddy, take the skills out of it.',
     ),
     row(names.mcpb, 'MCPB package for Claude Desktop: the MCP server.'),
     row(
@@ -123,6 +123,7 @@ export function releaseNotes(version, digests, compatibility) {
     '',
     `- **Claude Code:** \`claude plugin marketplace add ${REPOSITORY}\`, then \`claude plugin install opentune@${MARKETPLACE_NAME}\`. The plugin needs Node.js 22 or later.`,
     `- **Claude Desktop:** open \`${names.mcpb}\` for the tools. For the workflow guidance, extract \`${names.skills}\` and upload each zip in it as a skill in Claude's settings.`,
+    `- **Codex, Antigravity, DSH and WorkBuddy:** the same plugin and skills; the steps for each client are in [docs/install.md](https://github.com/${REPOSITORY}/blob/v${version}/docs/install.md#the-plugin-in-codex-antigravity-dsh-and-workbuddy).`,
     `- **Other MCP clients:** \`npx -y @synchain/opentune-mcp@${version}\`.`,
     '',
     'Check a download with `sha256sum -c <file>.sha256`, or compare `Get-FileHash <file>` on Windows with the table. Changes are listed in CHANGELOG.md.',

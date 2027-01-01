@@ -21,8 +21,8 @@
 //   official        { kind, version, tag?, commit?, appVersion?, verified, note }   (tag or commit is required)
 // A running build is recognised by its commit (a prefix of at least 7 hexadecimal digits is enough) or by a tag
 // that equals its `build.tag` or its `buildTag`; the version alone never identifies a build, because a build of
-// the source between two releases reports the version of the next one. `verified: false` means "listed, not yet
-// verified against a real build". `verifiedOn` names the platforms the check was run on when it was not all of
+// the source between two releases reports the version of the next one. `verified: false` means that
+// this version of the server was not checked with the build (an earlier one may have been). `verifiedOn` names the platforms the check was run on when it was not all of
 // `platforms`: the texts then say so, and the check at run time does not call the build tested on the others.
 //
 // Usage: node scripts/compat.mjs update                  rewrites the generated blocks
@@ -248,7 +248,7 @@ const TEXT = {
     official: (e) => `Official OpenTune \`${e.version}\``,
     verified: 'checked',
     verifiedOn: (names) => `checked on ${names.join(', ')} only`,
-    unverified: 'listed, not yet verified against a real build',
+    unverified: 'listed, not verified with this version of the server',
   },
   zh: {
     testBuild: (e) => `测试版 [\`${e.tag}\`](${FORK_RELEASES}${e.tag})${platformsText(e, 'zh')}`,
@@ -257,7 +257,7 @@ const TEXT = {
     official: (e) => `官方 OpenTune \`${e.version}\``,
     verified: '已验证',
     verifiedOn: (names) => `仅在 ${names.join('、')} 上验证过`,
-    unverified: '已列出,尚未在真实构建上验证',
+    unverified: '已列出,未用本版本的服务验证过',
   },
 };
 
@@ -300,13 +300,18 @@ export function renderTable(data) {
   return markdownTable(['Server', 'OTCP specification', 'OpenTune build', 'Verified', 'Notes'], rows);
 }
 
+/** Whether this server was run against every build of the record; if not, no sentence may say so for all of them. */
+const allChecked = (record) => record.opentune.every((e) => e.verified);
+
 const BOX = {
   en: {
     title: 'Which OpenTune build to use.',
     intro: (record) =>
       record.server === UNRELEASED
         ? 'This version of the server (not released yet) goes with these OpenTune builds; each is checked again before the release:'
-        : `OpenTune MCP Server ${record.server} is checked with these OpenTune builds:`,
+        : allChecked(record)
+          ? `OpenTune MCP Server ${record.server} is checked with these OpenTune builds:`
+          : `OpenTune MCP Server ${record.server} goes with these OpenTune builds; each line says whether it was checked:`,
     outro: (record) =>
       'Any other build is not covered: it may work, but nobody has checked it. An official OpenTune release without the control API does not work.' +
       (record.runtimeCheck === true
@@ -319,7 +324,9 @@ const BOX = {
     intro: (record) =>
       record.server === UNRELEASED
         ? '本版本的服务(尚未发布)配套下列 OpenTune 构建;发布前会逐个重新检查:'
-        : `OpenTune MCP Server ${record.server} 用下列 OpenTune 构建检查过:`,
+        : allChecked(record)
+          ? `OpenTune MCP Server ${record.server} 用下列 OpenTune 构建检查过:`
+          : `OpenTune MCP Server ${record.server} 配套下列 OpenTune 构建;每一行写明是否检查过:`,
     outro: (record) =>
       '其他构建不在覆盖范围内:可能能用,但没有人检查过。没有控制接口的官方 OpenTune 发布版不能用。' +
       (record.runtimeCheck === true
@@ -358,7 +365,7 @@ export function renderReleaseSection(data, version, lang = 'en') {
     return [
       '### 适用的 OpenTune',
       '',
-      `OpenTune MCP Server ${version}(OTCP 规范 ${specText(record).replace(', not released', ',尚未发布')})用下列 OpenTune 构建检查过:`,
+      `OpenTune MCP Server ${version}(OTCP 规范 ${specText(record).replace(', not released', ',尚未发布')})${allChecked(record) ? '用下列 OpenTune 构建检查过' : '配套下列 OpenTune 构建;每一行写明是否检查过'}:`,
       '',
       ...record.opentune.map((e) => item(e, 'zh')),
       '',
@@ -377,7 +384,7 @@ export function renderReleaseSection(data, version, lang = 'en') {
   return [
     '### Works with OpenTune',
     '',
-    `OpenTune MCP Server ${version} (OTCP specification ${specText(record)}) was checked with these OpenTune builds:`,
+    `OpenTune MCP Server ${version} (OTCP specification ${specText(record)}) ${allChecked(record) ? 'was checked with these OpenTune builds' : 'goes with these OpenTune builds; each line says whether it was checked'}:`,
     '',
     ...record.opentune.map((e) => item(e, 'en')),
     '',

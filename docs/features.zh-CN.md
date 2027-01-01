@@ -15,7 +15,7 @@ OpenTune MCP Server (by Synchain) 让 AI 客户端操作 OpenTune 独立版,即�
 
 - **带控制接口的 OpenTune 构建。** 官方 OpenTune 发布版还没有控制接口,所以本服务只能配合 OpenTune 的[非官方测试版](https://github.com/synchain-oss/OpenTune/releases)使用(Windows x64,或 `synchain-test/v1.8.0-ctl.3` 起的 Apple 芯片 macOS 版)。配官方 OpenTune 时,`opentune_get_status` 报告 `NO_API_BUILD`。测试版使用已安装的官方 OpenTune(1.7.9 或更新;macOS 上是 `/Applications` 里的 1.8.0 或更新)里的模型。安装配置见 [README](../README.zh-CN.md#安装) 与 [install.md](install.md)。
 - **只覆盖 OpenTune 独立版。** DAW 里的 OpenTune VST3/ARA 插件不在范围内;与 DAW 之间只通过文件路径交换。
-- **测试版要新到够用。** 每个工具都声明了它需要的测试版能力,缺少某项能力的工具会返回 `UNSUPPORTED` 并附下一步,其余工具照常工作。0.2.0 随附的测试版是 `synchain-test/v1.8.0-ctl.2`(规范 `1.0.0-rc.8`),已包含关闭 OpenTune(`app.quit`)、切换视图(`ui.workspace`)和自动副本(`project.copy`)。更早的测试版缺少比它更晚加入的能力。见 [COMPATIBILITY.md](COMPATIBILITY.md#capabilities-of-the-test-build)。
+- **测试版要新到够用。** 每个工具都声明了它需要的测试版能力,缺少某项能力的工具会返回 `UNSUPPORTED` 并附下一步,其余工具照常工作。本版本配套的测试版 `synchain-test/v1.8.0-ctl.3` 与 `ctl.2`(规范 `1.0.0-rc.8`)已包含关闭 OpenTune(`app.quit`)、切换视图(`ui.workspace`)和自动副本(`project.copy`)。更早的测试版缺少比它更晚加入的能力。见 [COMPATIBILITY.md](COMPATIBILITY.md#capabilities-of-the-test-build)。
 - **首次启动需要有人在场。** OpenTune 用全新数据目录第一次启动时会弹出一个一次性的欢迎对话框,必须在 OpenTune 窗口里回答;在此之前所有写操作都会以 `BUSY` 失败。见 [First launch dialog](TROUBLESHOOTING.zh-CN.md#first-launch-dialog)。
 - **自检。** `opentune-mcp doctor` 不启动 OpenTune,只检查上面这些配置。
 
@@ -157,7 +157,7 @@ OpenTune 自己没有自动保存,撤销历史也不会存进工程文件。所�
 
 ## 附带技能
 
-Skill 是随插件或扩展一起提供的文字说明。它们不是额外的工具:它们告诉 agent 按什么顺序做、什么时候问你,真正的操作仍然经过上面的工具完成。`opentune-tuning-workflow` 和 `opentune-check-results` 也可以作为上传的 skill 用在 Claude Desktop 里。`opentune-lyrics-timeline` 和 `opentune-beat-grid` 要在你的电脑上运行程序,所以只随插件提供(Claude Code、Codex、Antigravity、DSH、WorkBuddy)。见 [README 的安装一节](../README.zh-CN.md#安装)。
+Skill 是随插件提供的文字说明;Claude Desktop 用的是单独的 skills zip。它们不是额外的工具:它们告诉 agent 按什么顺序做、什么时候问你,真正的操作仍然经过上面的工具完成。`opentune-tuning-workflow` 和 `opentune-check-results` 也可以作为上传的 skill 用在 Claude Desktop 里。`opentune-lyrics-timeline` 和 `opentune-beat-grid` 要在你的电脑上运行程序,所以只随插件提供(Claude Code、Codex、Antigravity、DSH、WorkBuddy)。见 [README 的安装一节](../README.zh-CN.md#安装)。
 
 - **`opentune-tuning-workflow`** 引导 agent 按固定顺序完成一次修音:检查 OpenTune、导入人声、测修前、定调(用 `opentune_estimate_key`,调性中途变化时按段落分别定)、先用 `dry_run` 再正式修音、测修后、导出并读取峰值。它带着本页的规则:破坏性的步骤先征得同意,每个问题只问一次,先用工具查清楚再来问你,绝不覆盖你的原文件,每一步之后写一个自动副本,每隔几步以及关闭之前提议真正保存。它也涵盖编排、轨道、走带、窗口与设置类工具,以及遇到挡住写操作的对话框或冲突时怎么办。
 - **`opentune-check-results`** 用 OpenTune 自己的分析(`opentune_analyze_pitch`,不用外部音高检测)检查修音结果,只有在前后两次的目标是同一种时才比较。检查导出的文件时,它先问你,再把副本导入到一条空轨,不抢走你的选中(`opentune_open_audio`,带 `new_track` 和 `focus: false`);这次导入不能撤销,你可以自己删掉这个副本。改过头就撤销,最后用一两句话汇报。

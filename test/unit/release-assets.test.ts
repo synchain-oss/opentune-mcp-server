@@ -54,6 +54,8 @@ describe('releaseNotes', () => {
 
   it('lists the four packages with their sha256 and the install commands', () => {
     const notes = releaseNotes('1.4.0', digests, compatibility);
+    // The steps for the other clients are those of the tag, not of a branch that moves on.
+    expect(notes).toContain('/blob/v1.4.0/docs/install.md#the-plugin-in-codex-antigravity-dsh-and-workbuddy');
     for (const [name, sha] of digests) {
       expect(notes).toContain(`| \`${name}\` |`);
       expect(notes).toContain(sha);
@@ -91,7 +93,7 @@ describe('releaseNotes', () => {
     expect(notes.indexOf('### Works with OpenTune')).toBeLessThan(notes.indexOf('| File |'));
     expect(notes).toContain('synchain-test/v1.8.0-ctl.3');
     expect(notes).toContain('86bf698');
-    expect(notes).toContain('listed, not yet verified against a real build');
+    expect(notes).toContain('listed, not verified with this version of the server');
     // The record of another version is not mixed in.
     expect(notes).not.toContain('ctl.1');
   });

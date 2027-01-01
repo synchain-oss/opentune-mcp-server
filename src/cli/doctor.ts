@@ -118,7 +118,7 @@ const shown = (value: string | null): string => (value === null ? 'none' : JSON.
 
 const PAIRING_LINE: Readonly<Record<PairingStatus, string>> = {
   tested: 'one of the builds this version was checked with',
-  listed_not_verified: 'listed for this version, not yet verified against a real build on this platform',
+  listed_not_verified: 'listed for this version, but this version was not checked with it on this platform',
   not_listed: 'NOT in the list of builds this version was checked with; it may still work',
   unidentified: 'reports neither a commit nor a tag, so it cannot be compared with the list',
 };
@@ -158,7 +158,7 @@ async function buildPairingCheck(deps: DoctorDeps): Promise<CheckResult> {
       'Not checked: no OpenTune with the control API has announced itself, so there is no running build to compare. Start OpenTune and run the doctor again.',
     );
   const record = currentRecord().server;
-  const head = `Compared with the builds ${record === 'unreleased' ? 'this (not yet released) version' : `version ${record}`} of the server was checked with:`;
+  const head = `Compared with the builds that go with ${record === 'unreleased' ? 'this (not yet released) version' : `version ${record}`} of the server:`;
   return result(
     id,
     unlisted ? 'warn' : 'pass',
