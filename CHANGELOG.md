@@ -8,6 +8,12 @@ versioned separately and has its own changelog.
 
 ## [Unreleased]
 
+### Changed
+
+- The hints of `opentune_get_status` and `opentune_launch` for a user who has to start OpenTune also cover a build without
+  `OpenTune-AI.cmd` (start it with the option `--control-api`), and the hints to restart OpenTune name the file as well.
+- The plugin page of WorkBuddy installs 0.3.0 (`.workbuddy-plugin/marketplace.json`); it installed 0.2.0.
+
 ## [0.3.0] - 2027-01-01
 
 The third public version of OpenTune MCP Server (by Synchain). The plugin and its four skills, made for Claude Code until
