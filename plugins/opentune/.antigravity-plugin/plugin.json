@@ -1,0 +1,14 @@
+{
+  "name": "opentune",
+  "version": "0.3.0",
+  "description": "Operates OpenTune Standalone, an editor for the pitch and timing of recorded vocals, through MCP tools that report every result in a clear, structured form, with skills for the editing workflow.",
+  "author": {
+    "name": "Synchain",
+    "email": "contact@synchain.ca",
+    "url": "https://www.synchain.ca"
+  },
+  "homepage": "https://github.com/synchain-oss/opentune-mcp-server#readme",
+  "repository": "https://github.com/synchain-oss/opentune-mcp-server",
+  "license": "MIT",
+  "keywords": ["opentune", "vocal", "pitch-correction", "audio", "mcp"]
+}

@@ -312,6 +312,16 @@ describe('release.yml', () => {
     expect(build).toMatch(/node scripts\/release-assets\.mjs build --out "\$ASSETS"/);
     expect(build).toMatch(/node scripts\/check-attribution\.mjs "\$RELEASE\/notes\.md"/);
   });
+
+  it('fails before it builds anything when the version has no compatibility record or the generated docs are stale', () => {
+    const build = jobs.get('build') ?? '';
+    const record = build.indexOf('node scripts/compat.mjs release-section');
+    expect(record).toBeGreaterThan(-1);
+    expect(record).toBeLessThan(build.indexOf('node scripts/release-assets.mjs build'));
+    expect(build).toMatch(/node scripts\/compat\.mjs check/);
+    // The notes themselves come from the same record, so a missing one also stops the notes step.
+    expect(build.indexOf('node scripts/release-assets.mjs notes')).toBeGreaterThan(record);
+  });
 });
 
 /** The `|` block under `header` as text, without the block's own indentation. */
@@ -411,6 +421,22 @@ describe('the review bots are stubs that call Synchain-oss/ci-workflows', () => 
   });
 });
 
+describe('dependabot.yml', () => {
+  // Without explicit labels Dependabot falls back to its own defaults (dependencies, javascript).
+  it('gives every entry labels that .github/labels.json registers', () => {
+    const text = read('.github/dependabot.yml');
+    const { labels } = JSON.parse(read('.github/labels.json')) as { labels: { name: string }[] };
+    const known = labels.map(({ name }) => name);
+    const entries = text.split(/^ {2}- package-ecosystem: /m).slice(1);
+    expect(entries.length).toBeGreaterThan(0);
+    for (const entry of entries) {
+      const used = JSON.parse(/^ {4}labels: (\[.*\])$/m.exec(entry)?.[1] ?? '[]') as string[];
+      expect(used, entry).toEqual(['type/deps', 'prio/P3']);
+      for (const name of used) expect(known).toContain(name);
+    }
+  });
+});
+
 describe('the two PR-Agent stubs', () => {
   const go = read('.github/workflows/pr-agent.yml');
   const haiku = read('.github/workflows/pr-agent-claude.yml');
@@ -433,6 +459,9 @@ describe('the two PR-Agent stubs', () => {
     expect(blockUnder(haiku, /^ {2}pull_request:\s*$/).join('\n')).not.toMatch(/branches/);
     expect(inputOf(haiku, 'provider')).toBe('anthropic');
     expect(inputOf(haiku, 'base_branches')).toBe('["*"]');
+    // The shared workflow accepts reasoning_effort for the anthropic provider only; the DeepSeek run keeps the default.
+    expect(inputOf(haiku, 'reasoning_effort')).toBe('xhigh');
+    expect(inputOf(go, 'reasoning_effort')).toBeUndefined();
     const goBases = /^ {4}branches: \[([^\]]*)\]$/m
       .exec(go)?.[1]
       ?.split(',')
@@ -441,9 +470,16 @@ describe('the two PR-Agent stubs', () => {
   });
 
   // Persistent mode edits the newest comment that carries pr-agent's marker, whichever PR-Agent
-  // wrote it, so the primary run on dev would rewrite the Haiku run's review and suggestions.
+  // wrote it, so the primary run on dev would rewrite the Haiku run's review.
   it('pr-agent.yml posts new comments instead of editing the latest PR-Agent comment', () => {
     expect(inputOf(go, 'persistent_comments')).toBe('false');
+  });
+
+  // pr-agent's own labels ("Review effort 2/5", ...) are not in .github/labels.json, and it creates
+  // missing labels on the repository.
+  it('neither adds labels of its own to the pull request', () => {
+    expect(inputOf(go, 'review_labels')).toBe('false');
+    expect(inputOf(haiku, 'review_labels')).toBe('false');
   });
 
   // pr-agent matches ignore.glob with Python's fnmatch, where `*` also crosses `/`.
@@ -463,7 +499,7 @@ describe('the two PR-Agent stubs', () => {
     for (const path of [
       'package-lock.json',
       'scripts/mcpb-tool/package-lock.json',
-      'plugins/opentune/skills/lyrics-timeline/requirements-test.lock',
+      'plugins/opentune/skills/opentune-lyrics-timeline/requirements-test.lock',
       'docs/reference.md',
     ])
       expect(hidden(path), path).toBe(true);
@@ -600,6 +636,9 @@ describe('review-dispatch.yml gives the review of claude-review.yml behind a she
           return [m?.[1] ?? line, m?.[2] ?? ''] as const;
         }),
     );
+    // Both review channels run the same model; it is written once in each workflow.
+    expect(flags.get('--model')).toMatch(/^claude-/);
+    expect(flags.get('--model')).toBe(inputOf(review, 'model'));
     expect(flags.get('--tools')).toBe('Read,Glob,Grep');
     expect(flags.get('--allowedTools')?.split(',').sort()).toEqual([
       'Glob',
@@ -616,7 +655,10 @@ describe('review-dispatch.yml gives the review of claude-review.yml behind a she
       'CronCreate',
       'CronDelete',
       'CronList',
+      'DesignSync',
       'Edit',
+      'EnterWorktree',
+      'ExitWorktree',
       'Monitor',
       'MultiEdit',
       'NotebookEdit',
@@ -686,6 +728,13 @@ describe('review-dispatch.yml reviews only the commit it checked', () => {
     ].map((header) => stepIndex(steps, header));
     expect(order.every((i) => i >= 0)).toBe(true);
     expect([...order].sort((a, b) => a - b)).toEqual(order);
+  });
+
+  // Without this input the action skips a pull request from a fork and its step still succeeds, so the
+  // job would be green with no review.
+  it('lets the action run on pull requests from forks', () => {
+    const action = steps[stepIndex(steps, /- uses: anthropics\/claude-code-action@/)] ?? '';
+    expect(action).toMatch(/^ {10}allow_fork_prs: "true"$/m);
   });
 
   it('never checks the PR out by branch name', () => {

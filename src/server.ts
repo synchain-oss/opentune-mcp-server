@@ -2,8 +2,9 @@
 // SPDX-License-Identifier: MIT
 
 import os from 'node:os';
+import { format } from 'node:util';
 
-import { McpServer } from '@modelcontextprotocol/server';
+import { McpServer, type McpServerOptions } from '@modelcontextprotocol/server';
 import { serveStdio, type ServeStdioOptions, type StdioServerHandle } from '@modelcontextprotocol/server/stdio';
 
 import { systemProbe } from './discovery/process.js';
@@ -30,13 +31,28 @@ export function createContext(logger: Logger, env: NodeJS.ProcessEnv = process.e
 }
 
 /**
+ * Adapts our logger to the console-style one the SDK takes for its own diagnostics. Without it the
+ * SDK writes them to the console, and its debug level (console.debug) goes to stdout.
+ */
+function sdkLogger(logger: Logger): NonNullable<McpServerOptions['logger']> {
+  return {
+    debug: (...args) => {
+      logger.debug(format(...args));
+    },
+    warn: (...args) => {
+      logger.warn(format(...args));
+    },
+  };
+}
+
+/**
  * Builds one MCP server instance with every tool registered. The SDK may build more than one per
  * connection (one per protocol era), so the shared state lives in the context passed in.
  */
 export function createServer(ctx: ToolContext = createContext(createLogger())): McpServer {
   const server = new McpServer(
     { name: SERVER_NAME, version: VERSION },
-    { capabilities: { tools: {} }, instructions: INSTRUCTIONS },
+    { capabilities: { tools: {} }, instructions: INSTRUCTIONS, logger: sdkLogger(ctx.logger) },
   );
   registerTools(server, TOOLS, ctx);
   return server;

@@ -83,7 +83,7 @@ describe('the members of the removed reference alignment', () => {
     for (const method of ['prefs.get', 'session.info']) {
       const processing = field(await session.ok(method), 'processing') as Record<string, unknown>;
       expect(Object.keys(processing)).not.toContain('referenceAlignMode');
-      expect(Object.keys((processing.options ?? {}) as Record<string, unknown>)).not.toContain('referenceAlignMode');
+      expect(Object.keys(processing.options ?? {})).not.toContain('referenceAlignMode');
     }
   });
 

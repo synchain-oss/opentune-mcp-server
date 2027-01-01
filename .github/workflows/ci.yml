@@ -8,18 +8,19 @@ name: CI
 # 两档：
 # - 完整档：PR → dev / prod；push → dev、feature/**；手动触发（workflow_dispatch，在所选分支上）。
 #   checks（ubuntu × Node 22/24 + windows × Node 24；覆盖率门槛在 ubuntu / Node 24 上强制）、
-#   protocol（ubuntu + windows）、package、plugin（Claude Code 插件组装与 claude plugin validate、
+#   protocol（ubuntu + windows）、macos（macos-15 × Node 24：单测 + stdio 冒烟）、package、plugin（Claude Code 插件组装与 claude plugin validate、
 #   skills zip、各 skill 自带的 Python 测试）、audit、compliance、docs。release.yml 经 workflow_call
 #   调用本 workflow，跑的也是完整档。
-# - 轻量档：PR → feature/**（子 PR）。单条 ubuntu job：lint、format、typecheck、单测 + 覆盖率、隐私、
+#   日常 PR 都开到 dev，走完整档。
+# - 轻量档：PR → feature/**（日常流程不用，只在 PR 叠在另一条 feature/* 分支上时出现）。单条 ubuntu job：lint、format、typecheck、单测 + 覆盖率、隐私、
 #   gitleaks、禁止新增音频文件、提交署名 / sign-off / 身份、PR 标题与正文署名、pull_request_target 零命中、
 #   skills zip 的校验（只读文件，几秒钟）。
-#   gitleaks 在轻量档也跑：子 PR 一推上来密钥就已在远端，不能等到合入 dev 才发现。
+#   gitleaks 在轻量档也跑：PR 一推上来密钥就已在远端，不能等到合入 dev 才发现。
 #   完整套件在本地 gates 与 PR → dev 上跑。
 # 两档都产生同名聚合检查 mcp-gate（dev / prod 唯一必需的 CI 检查）：按档核对每个 job，该跑的必须
 # success，不该跑的必须 skipped；任一失败、取消或缺席都失败。mcp-gate 不加 paths:。
 #
-# types 含 edited：PR 改了 base（例如子 PR 改投 dev）时按新 base 的档位重跑，不让轻量档的 mcp-gate
+# types 含 edited：PR 改了 base（例如从 feature/* 改投 dev）时按新 base 的档位重跑，不让轻量档的 mcp-gate
 # 结果留在完整档的 PR 上；改 PR 标题 / 正文后也重新核对署名。
 # 本 workflow 不读任何 secret；fork PR（经维护者批准运行）同样可以跑。
 on:
@@ -67,13 +68,13 @@ jobs:
     steps:
       # 提交检查看 PR 自己的提交（不是 GitHub 生成的测试合并提交），并且需要 origin/<base> 与 origin/<默认分支>：
       # 取 PR head、拉全历史（fetch-depth: 0 拉所有分支）。同仓 PR 开到 feature/** 时，默认分支上已有的提交
-      # 不算 PR 带来的（例如把 dev 合回主支线的子 PR），scope 步骤给出 exclude，取不到该分支就报错。
+      # 不算 PR 带来的（例如把 dev 合回该 feature/* 分支的 PR），scope 步骤给出 exclude，取不到该分支就报错。
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: ${{ github.event.pull_request.head.sha }}
           fetch-depth: 0
           persist-credentials: false
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 24
           cache: npm
@@ -136,7 +137,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: ${{ matrix.node }}
           cache: npm
@@ -169,7 +170,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 24
           cache: npm
@@ -183,6 +184,30 @@ jobs:
             --only "stdio smoke,contract vectors,tools/list size gate,token canary,output budget,Inspector CLI" \
             | tee -a "$GITHUB_STEP_SUMMARY"
 
+  # macOS（Apple 芯片 runner）：只跑与平台相关的部分——全部单测（含只在 POSIX 上执行的用例：进程探测的
+  # 启动时间解析、macOS 的启动与 doctor 路径）和 stdio 冒烟（打包后的 bundle 答 initialize 与 tools/list）。
+  # 覆盖率门槛与 lint 等不重复（已在 ubuntu / Node 24 上强制）。
+  macos:
+    name: macos (macos-15, Node 24)
+    if: github.event_name != 'pull_request' || !startsWith(github.base_ref, 'feature/')
+    runs-on: macos-15
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci --ignore-scripts
+      - name: Gates (build, stdio smoke)
+        run: |
+          node scripts/gates.mjs --base HEAD --no-skip --only "build (esbuild),stdio smoke" \
+            | tee -a "$GITHUB_STEP_SUMMARY"
+      - name: Unit tests (no coverage thresholds)
+        run: npx vitest run --project unit
+
   package:
     name: package
     if: github.event_name != 'pull_request' || !startsWith(github.base_ref, 'feature/')
@@ -192,7 +217,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 24
           cache: npm
@@ -249,13 +274,13 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 24
           cache: npm
       # pip 缓存以各 skill 的 requirements-test.lock 为键：锁文件不变就复用下载过的 wheel
       # （安装仍按锁文件的 hash 校验）。
-      - uses: actions/setup-python@5fda3b95a4ea91299a34e894583c3862153e4b97 # v7.0.0
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: "3.12"
           cache: pip
@@ -305,16 +330,36 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
+      # 运行时依赖（根包的 --omit=dev 结果，加上被 bundle 内联的包）high 及以上阻断；其余通告（运行时低于
+      # high 的、其余 devDependencies、scripts/ 下自带 lockfile 的工具包）只在相对 base 新出现时阻断，已有的
+      # 只写进 step summary（规则见 scripts/lib/audit.mjs）。base 与 compliance 用同一个 `ci-checks.mjs scope`，所以要全历史。
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          fetch-depth: 0
           persist-credentials: false
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 24
           cache: npm
       - run: npm ci --ignore-scripts
-      - name: Gates (npm audit, devDependencies included)
-        run: node scripts/gates.mjs --base HEAD --only "npm audit" | tee -a "$GITHUB_STEP_SUMMARY"
+      - name: Comparison base
+        id: scope
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          BASE_REF: ${{ github.base_ref }}
+          BEFORE: ${{ github.event.before }}
+          REF_NAME: ${{ github.ref_name }}
+          DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
+          REPO: ${{ github.repository }}
+          HEAD_REPO: ${{ github.event.pull_request.head.repo.full_name }}
+          HEAD_REF: ${{ github.head_ref }}
+          PR_AUTHOR: ${{ github.event.pull_request.user.login }}
+        run: node scripts/ci-checks.mjs scope >> "$GITHUB_OUTPUT"
+      - name: Gates (npm audit; runtime blocks at high, everything else only when new since the base)
+        env:
+          BASE: ${{ steps.scope.outputs.base }}
+        run: node scripts/gates.mjs --base "$BASE" --only "npm audit" | tee -a "$GITHUB_STEP_SUMMARY"
 
   compliance:
     name: compliance
@@ -328,11 +373,11 @@ jobs:
           ref: ${{ github.event.pull_request.head.sha || github.sha }}
           fetch-depth: 0
           persist-credentials: false
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 24
           cache: npm
-      - uses: actions/setup-python@5fda3b95a4ea91299a34e894583c3862153e4b97 # v7.0.0
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: "3.12"
       - run: npm ci --ignore-scripts
@@ -388,7 +433,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 24
           cache: npm
@@ -403,7 +448,7 @@ jobs:
   # 红了也能合并；always() 让依赖失败、取消时它照样运行并给出失败。
   mcp-gate:
     name: mcp-gate
-    needs: [light, checks, protocol, package, plugin, audit, compliance, docs]
+    needs: [light, checks, protocol, macos, package, plugin, audit, compliance, docs]
     if: always()
     runs-on: ubuntu-latest
     timeout-minutes: 5
@@ -415,9 +460,9 @@ jobs:
         run: |
           if [ "$TIER" = light ]; then
             required=(light)
-            not_run=(checks protocol package plugin audit compliance docs)
+            not_run=(checks protocol macos package plugin audit compliance docs)
           else
-            required=(checks protocol package plugin audit compliance docs)
+            required=(checks protocol macos package plugin audit compliance docs)
             not_run=(light)
           fi
           result() { jq -r --arg job "$1" '.[$job].result // "missing"' <<< "$NEEDS"; }

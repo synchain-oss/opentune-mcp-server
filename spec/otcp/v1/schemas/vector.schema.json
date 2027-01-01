@@ -237,6 +237,10 @@
           }
         },
         "editingScheme": { "enum": ["openTune", "openDyne"] },
+        "splitMergeUndo": {
+          "description": "Whether the server's OpenTune undoes a clip split and merge (PROTOCOL.md section 15.4 rule 8). true: it does, and both keep their placementIds; false: it does not, and the server reports them with upstream_undo_defect, as a server of 1.0.0 does. A vector that depends on the behaviour names it; a runner that cannot establish it skips the vector.",
+          "type": "boolean"
+        },
         "dirty": { "type": "boolean" },
         "clips": { "type": "array", "items": { "$ref": "#/$defs/givenClip" } },
         "clipOnEveryTrack": {
@@ -312,6 +316,10 @@
           "description": "Where the keyboard focus of the OpenTune window is: tempoField, the tempo field of the transport bar, as in a window that has just started in the foreground (vectors/README.md, Preconditions).",
           "enum": ["tempoField"]
         },
+        "gpu": {
+          "description": "Whether OpenTune can create its inference session on the GPU: available, or unavailable, in which case OpenTune runs on the CPU whatever the rendering priority is and session.info reports processing.backend cpu (vectors/README.md, Preconditions).",
+          "enum": ["available", "unavailable"]
+        },
         "preferences": {
           "type": "object",
           "minProperties": 1,
@@ -359,6 +367,10 @@
           "properties": {
             "running": { "type": "boolean" },
             "failsToOpen": { "type": "boolean" },
+            "asioRateRestoreFails": {
+              "description": "With running true: OpenTune cannot restore the sample rate of an ASIO device before a switch of the device type or the output device (vectors/README.md, Preconditions).",
+              "type": "boolean"
+            },
             "alternatives": {
               "description": "With running true: the machine also offers another device type and another output device of the current type (vectors/README.md, Preconditions).",
               "type": "boolean"

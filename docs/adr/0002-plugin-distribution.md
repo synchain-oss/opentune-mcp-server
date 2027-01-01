@@ -2,6 +2,14 @@
 
 - Status: accepted
 - Date: 2026-10-16
+- Note (2026-12-22): the trunk `feature/v1` named below is gone. Each feature now has its own `feature/<name>` branch,
+  opened from `dev`. The decision is unchanged and applies to every such branch.
+- Note (2026-12-30): the same folder now also carries manifests for Codex, Antigravity, DSH and WorkBuddy. The decision
+  for Claude Code is unchanged. Codex, Antigravity and DSH install `plugins/opentune` from the `prod` branch and start
+  the server with `npx -y @synchain/opentune-mcp`, because that folder holds no bundle (point 2). WorkBuddy refuses an
+  `archive` source without a `sha256`, so it has a marketplace file of its own, `.workbuddy-plugin/marketplace.json`,
+  that names the zip of a published release and its digest; it is updated after each release (see
+  [docs/RELEASE.md](../RELEASE.md)).
 
 ## Context
 

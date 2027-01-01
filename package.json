@@ -1,6 +1,6 @@
 {
   "name": "@synchain/opentune-mcp",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "description": "OpenTune MCP Server (by Synchain): a local MCP (stdio) server that lets AI agents operate OpenTune Standalone and reports every result in a clear, structured form.",
   "keywords": [
     "mcp",
@@ -53,9 +53,11 @@
     "test:canary": "vitest run --project protocol test/protocol/canary.test.ts",
     "test:inspector": "vitest run --project protocol test/protocol/inspector.test.ts",
     "e2e:exe": "vitest run --project e2e",
-    "test:catalog": "vitest run --project unit test/unit/catalog.test.ts test/unit/render-golden.test.ts test/unit/audio-tools.test.ts test/unit/edit-tools-golden.test.ts test/unit/edit-arrangement-golden.test.ts test/unit/track-tools-golden.test.ts",
+    "test:catalog": "vitest run --project unit test/unit/catalog.test.ts test/unit/render-golden.test.ts test/unit/audio-tools.test.ts test/unit/edit-tools-golden.test.ts test/unit/edit-arrangement-golden.test.ts test/unit/track-tools-golden.test.ts test/unit/compat.test.ts",
     "test:budget": "vitest run --project unit test/unit/output-budget.test.ts",
     "catalog:update": "node scripts/update-catalog.mjs",
+    "compat:update": "node scripts/compat.mjs update",
+    "compat:check": "node scripts/compat.mjs check",
     "mcpb:pack": "node scripts/mcpb.mjs pack",
     "mcpb:validate": "node scripts/mcpb.mjs validate",
     "plugin:build": "node scripts/plugin.mjs build",
@@ -65,19 +67,22 @@
   },
   "devDependencies": {
     "@eslint/js": "10.0.1",
-    "@modelcontextprotocol/inspector": "2.11.0",
-    "@modelcontextprotocol/server": "2.3.1",
-    "@types/node": "22.20.5",
-    "@vitest/coverage-v8": "5.0.3",
+    "@modelcontextprotocol/inspector": "2.20.0",
+    "@modelcontextprotocol/server": "2.6.0",
+    "@types/node": "22.20.8",
+    "@vitest/coverage-v8": "5.1.2",
     "ajv": "8.20.0",
     "esbuild": "0.28.2",
-    "eslint": "10.12.0",
-    "globals": "17.13.0",
-    "prettier": "3.9.9",
+    "eslint": "10.17.0",
+    "globals": "17.15.0",
+    "prettier": "3.10.3",
     "typescript": "6.0.3",
-    "typescript-eslint": "8.71.1",
-    "vite": "8.3.4",
-    "vitest": "5.0.3",
+    "typescript-eslint": "8.76.0",
+    "vite": "8.4.4",
+    "vitest": "5.1.2",
     "zod": "4.6.7"
+  },
+  "overrides": {
+    "minimatch": "11.0.25"
   }
 }

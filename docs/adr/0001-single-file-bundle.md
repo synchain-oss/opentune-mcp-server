@@ -50,7 +50,11 @@ The server needs very little at runtime: the MCP TypeScript SDK and zod.
 - `package.json` and the lockfile's root entry declare no dependencies, `package.json` defines no lifecycle scripts,
   and every devDependency is an exact version;
 - `THIRD-PARTY-NOTICES.md` equals a fresh generation;
-- `npm audit`, devDependencies included, reports nothing.
+- `npm audit` (`scripts/lib/audit.mjs`) finds no advisory of high severity or above in what ships: the root audited
+  with `--omit=dev`, plus every package the bundle inlines (the SDK and zod are devDependencies, but their code ships).
+  Every other advisory of low severity or above (shipped code below high, the other devDependencies, and the build and
+  check tools under `scripts/` that have a lockfile of their own) fails the gates only when it is new compared with the
+  merge base of the target branch; the ones already there are reported, not blocking.
 
 ## Consequences
 

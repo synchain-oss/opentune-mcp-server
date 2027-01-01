@@ -9,13 +9,16 @@
 import { readdir } from 'node:fs/promises';
 import path from 'node:path';
 
+import { currentRecord, identityOf, pairingFor, platformName, type PairingStatus } from '../compat/pairing.js';
 import { resolveDiscoveryDir } from '../discovery/dir.js';
 import { DISCOVERY_FILE_RE, parseDiscoveryFile, readDiscoveryBytes } from '../discovery/file.js';
 import { troubleshootingUrl } from '../errors/next-step.js';
-import { OPENTUNE_PATH_ENV, checkLaunchConfig, isWsl } from '../launch/config.js';
-import type { InstallDetector, OfficialInstall } from '../launch/install.js';
+import { OPENTUNE_PATH_ENV, checkLaunchConfig, configuredOpentunePath, isWsl } from '../launch/config.js';
+import { MAC_APP, type InstallDetector, type OfficialInstall } from '../launch/install.js';
+import { cleanDetail } from '../sanitize/untrusted.js';
 import { SERVER_NAME, VERSION } from '../version.js';
 import {
+  MIN_OFFICIAL_VERSION_MACOS,
   d3d12Check,
   modelsCheck,
   shadowedCheck,
@@ -39,6 +42,7 @@ export const DOCTOR_CHECK_IDS: readonly string[] = [
   'OT_NODE_VERSION',
   'OT_WSL_RUNTIME',
   'OT_DISCOVERY_DIR',
+  'OT_BUILD_PAIRING',
   'OT_OPENTUNE_PATH',
   'OT_NO_OFFICIAL_INSTALL',
   'OT_VERSION_UNSUPPORTED',
@@ -109,6 +113,86 @@ async function discoveryCheck(deps: DoctorDeps): Promise<CheckResult> {
   return result(id, 'pass', [`${dir.dir} is readable (${dir.source}); ${count}.`, ...lines].join('\n'));
 }
 
+/** What a build reports as text for the doctor: printable ASCII, quoted, and cut short. */
+const shown = (value: string | null): string => (value === null ? 'none' : JSON.stringify(cleanDetail(value, 80)));
+
+const PAIRING_LINE: Readonly<Record<PairingStatus, string>> = {
+  tested: 'one of the builds this version was checked with',
+  listed_not_verified: 'listed for this version, but this version was not checked with it on this platform',
+  not_listed: 'NOT in the list of builds this version was checked with; it may still work',
+  unidentified: 'reports neither a commit nor a tag, so it cannot be compared with the list',
+};
+
+/**
+ * The OpenTune instances that announced themselves, against the builds this version of the server was checked with
+ * (compatibility.json). Reads the discovery files like OT_DISCOVERY_DIR does and starts nothing. A build that is not
+ * listed is a warning: the server works with whatever the build reports.
+ */
+async function buildPairingCheck(deps: DoctorDeps): Promise<CheckResult> {
+  const id = 'OT_BUILD_PAIRING';
+  const dir = resolveDiscoveryDir(deps.env, deps.platform, deps.home);
+  const names = dir.ok
+    ? await readdir(dir.dir).then(
+        (all) => all.filter((n) => DISCOVERY_FILE_RE.test(n)).sort(),
+        () => [] as string[],
+      )
+    : [];
+  const lines: string[] = [];
+  let unlisted = false;
+  for (const name of names) {
+    const bytes = dir.ok ? await readDiscoveryBytes(path.join(dir.dir, name)) : null;
+    const parsed = bytes === null ? null : parseDiscoveryFile(name, bytes);
+    if (!parsed?.ok) continue;
+    const identity = identityOf(parsed.entry);
+    const { status } = pairingFor(identity, currentRecord(), platformName(deps.platform));
+    unlisted ||= status === 'not_listed' || status === 'unidentified';
+    const commit = /^0{40}$/.test(identity.commit) ? 'unknown' : identity.commit.slice(0, 12);
+    lines.push(
+      `${name}: OpenTune ${shown(identity.appVersion)}, commit ${commit}, tag ${shown(identity.tag)}, build tag ${shown(identity.buildTag)}: ${PAIRING_LINE[status]}`,
+    );
+  }
+  if (lines.length === 0)
+    return result(
+      id,
+      'pass',
+      'Not checked: no OpenTune with the control API has announced itself, so there is no running build to compare. Start OpenTune and run the doctor again.',
+    );
+  const record = currentRecord().server;
+  const head = `Compared with the builds that go with ${record === 'unreleased' ? 'this (not yet released) version' : `version ${record}`} of the server:`;
+  return result(
+    id,
+    unlisted ? 'warn' : 'pass',
+    [
+      head,
+      ...lines,
+      ...(unlisted
+        ? [
+            'A build that is not listed is a warning, not an error: the server keeps working with it. See docs/COMPATIBILITY.md for the builds that go with each version.',
+          ]
+        : []),
+    ].join('\n'),
+  );
+}
+
+/** The folder that holds an app bundle, for a path of the form `<folder>/<name>.app/Contents/MacOS/<executable>`. */
+const APP_EXECUTABLE = /^(.+)\/[^/]+\.app\/Contents\/MacOS\/[^/]+$/;
+
+/**
+ * macOS: the test build keeps opentune-control.json out of the app bundle (a file in Contents/MacOS would break the
+ * signature of the app), next to OpenTune-AI.command in the folder that holds the app. The executable inside the app
+ * therefore has no manifest beside it; say which file to configure instead.
+ */
+async function macAppHint(deps: DoctorDeps): Promise<string> {
+  const exe = configuredOpentunePath(deps.env);
+  const folder = deps.platform === 'darwin' && exe !== undefined ? APP_EXECUTABLE.exec(exe)?.[1] : undefined;
+  if (folder === undefined) return '';
+  const script = path.posix.join(folder, 'OpenTune-AI.command');
+  const present = (await (deps.fs ?? systemDoctorFs).stat(script))?.isFile === true;
+  return present
+    ? ` On macOS the manifest is not inside the app but next to OpenTune-AI.command: set ${OPENTUNE_PATH_ENV} to ${script}.`
+    : ` On macOS the manifest is not inside the app but next to OpenTune-AI.command, in the folder that holds the app: set ${OPENTUNE_PATH_ENV} to that script.`;
+}
+
 async function opentunePathCheck(deps: DoctorDeps): Promise<CheckResult> {
   const id = 'OT_OPENTUNE_PATH';
   const config = await checkLaunchConfig(deps.env, deps.platform);
@@ -136,7 +220,8 @@ async function opentunePathCheck(deps: DoctorDeps): Promise<CheckResult> {
       return result(
         id,
         'fail',
-        `${OPENTUNE_PATH_ENV} names a build without a usable opentune-control.json (${config.reason.replaceAll('_', ' ')}).`,
+        `${OPENTUNE_PATH_ENV} names a build without a usable opentune-control.json (${config.reason.replaceAll('_', ' ')}).` +
+          (config.reason === 'manifest_missing' ? await macAppHint(deps) : ''),
       );
     case 'ok':
       return result(id, 'pass', `${OPENTUNE_PATH_ENV} = ${config.path}, a build with the control API.`);
@@ -145,18 +230,34 @@ async function opentunePathCheck(deps: DoctorDeps): Promise<CheckResult> {
 
 function officialInstallCheck(deps: DoctorDeps, install: OfficialInstall | null): CheckResult {
   const id = 'OT_NO_OFFICIAL_INSTALL';
-  if (deps.platform !== 'win32') {
-    return result(id, 'warn', 'Not checked: this check looks for an official OpenTune installation on Windows only.');
+  if (deps.platform !== 'win32' && deps.platform !== 'darwin') {
+    return result(
+      id,
+      'warn',
+      'Not checked: this check looks for an official OpenTune installation on Windows and macOS only.',
+    );
   }
   if (install === null) {
     return result(
       id,
       'warn',
-      'No official OpenTune installation was found (uninstall entries in the registry, usual install folders). This ' +
-        'is not an error; an OpenTune started by this server then runs in the folder of its executable.',
+      deps.platform === 'darwin'
+        ? `No official OpenTune installation was found (looked for ${MAC_APP}). The macOS test build contains no ` +
+            'models: it uses the ones inside the official app, so install the official OpenTune for macOS ' +
+            `(${MIN_OFFICIAL_VERSION_MACOS} or later) in /Applications before you start the test build.`
+        : 'No official OpenTune installation was found (uninstall entries in the registry, usual install folders). ' +
+            'This is not an error; an OpenTune started by this server then runs in the folder of its executable.',
     );
   }
   const version = install.version === null ? 'version unknown' : `version ${JSON.stringify(install.version)}`;
+  if (install.source === 'bundle') {
+    return result(
+      id,
+      'pass',
+      `Official OpenTune installation in ${install.dir} (${version}, read from its Info.plist). A test build finds ` +
+        'the installed models inside this app.',
+    );
+  }
   const via = install.source === 'registry' ? 'uninstall entry' : 'install folder';
   return result(
     id,
@@ -184,10 +285,10 @@ export async function runDoctor(deps: DoctorDeps): Promise<CheckResult[]> {
         'Running inside WSL, which cannot reach OpenTune on Windows; run this server with Windows Node.js.',
       )
     : result('OT_WSL_RUNTIME', 'pass', 'Not running inside WSL.');
-  const windows = deps.platform === 'win32';
+  const hasInstaller = deps.platform === 'win32' || deps.platform === 'darwin';
   const fs = deps.fs ?? systemDoctorFs;
   // The installation is looked up once; several checks use it.
-  const install = windows ? await deps.officialInstall().catch(() => null) : null;
+  const install = hasInstaller ? await deps.officialInstall().catch(() => null) : null;
   const config = await checkLaunchConfig(deps.env, deps.platform);
   const exeDir = config.state === 'ok' ? config.dir : null;
   const sidecar = { platform: deps.platform, fs };
@@ -196,10 +297,11 @@ export async function runDoctor(deps: DoctorDeps): Promise<CheckResult[]> {
     node,
     wsl,
     await discoveryCheck(deps),
+    await buildPairingCheck(deps),
     await opentunePathCheck(deps),
     officialInstallCheck(deps, install),
-    outcome('OT_VERSION_UNSUPPORTED', versionCheck(install, windows)),
-    outcome('OT_MODELS_MISSING', await modelsCheck(install, { env: deps.env, fs }, windows)),
+    outcome('OT_VERSION_UNSUPPORTED', versionCheck(install, deps.platform)),
+    outcome('OT_MODELS_MISSING', await modelsCheck(install, { env: deps.env, fs }, deps.platform)),
     outcome('OT_SIDECAR_INCOMPLETE', await sidecarCheck(exeDir, sidecar)),
     outcome('OT_MODELS_SHADOWED', await shadowedCheck(exeDir, sidecar)),
     outcome('OT_D3D12_NOT_COPIED', await d3d12Check(exeDir, { ...sidecar, officialDir: install?.dir ?? null })),

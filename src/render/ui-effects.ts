@@ -31,12 +31,12 @@ interface Where {
 const PIANO_ROLL: Where = {
   surface: 'piano roll',
   visible: (ui, contentId) =>
-    ui !== null && ui.workspace === 'pianoRoll' && (contentId === null || ui.pianoRollContentId === contentId),
+    ui?.workspace === 'pianoRoll' && (contentId === null || ui.pianoRollContentId === contentId),
   howToSee: 'Open the clip in the piano roll.',
 };
 const ARRANGEMENT: Where = {
   surface: 'arrangement view',
-  visible: (ui) => ui !== null && ui.workspace === 'arrangement',
+  visible: (ui) => ui?.workspace === 'arrangement',
   howToSee: 'Switch the window to the arrangement view.',
 };
 const ALWAYS = (surface: string): Where => ({ surface, visible: () => true, howToSee: '' });

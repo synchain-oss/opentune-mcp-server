@@ -16,8 +16,8 @@ const SKILL_DIRS = readdirSync(SKILLS_DIR, { withFileTypes: true })
   .filter((e) => e.isDirectory())
   .map((e) => e.name)
   .sort();
-// Skills that are instructions only. A skill that ships scripts (such as lyrics-timeline) is not listed here.
-const PURE_SKILLS = ['tuning-workflow', 'check-results'];
+// Skills that are instructions only. A skill that ships scripts (such as opentune-lyrics-timeline) is not listed here.
+const PURE_SKILLS = ['opentune-tuning-workflow', 'opentune-check-results'];
 const ALLOWED_FIELDS = new Set(['name', 'description', 'license', 'compatibility', 'metadata', 'allowed-tools']);
 const SCRIPT_EXTENSIONS = /\.(sh|bash|ps1|bat|cmd|py|js|mjs|cjs|ts|rb|pl)$/i;
 
@@ -82,8 +82,26 @@ describe.each(SKILL_DIRS)('skill %s', (name) => {
     expect(description.length).toBeLessThanOrEqual(200);
     expect(/claude|anthropic/i.test(description)).toBe(false);
     // The whole text of a pure-instruction skill (which is also uploaded to Claude Desktop) is vendor-neutral. A
-    // skill that runs scripts in the plugin has to name the plugin's own variables (CLAUDE_SKILL_DIR and so on).
+    // skill with scripts may say where it cannot run ("not for claude.ai"), but see the next test.
     if (PURE_SKILLS.includes(name)) expect(/claude|anthropic/i.test(readSkill(name).text)).toBe(false);
+  });
+
+  it('fits what Antigravity loads: the first 24,000 bytes after the frontmatter', () => {
+    // `agy plugin validate` warns about a longer skill and cuts the rest off without telling the model.
+    expect(Buffer.byteLength(readSkill(name).body)).toBeLessThanOrEqual(24_000);
+  });
+
+  it('names no variable, shell or tool that only one client has', () => {
+    // The same files are loaded by Claude Code, Codex, Antigravity, DSH and WorkBuddy. Only some of them replace
+    // ${CLAUDE_...} in a skill, and on Windows most run commands in PowerShell. (`$VAR` is the example in a warning.)
+    const text = readSkill(name).text;
+    expect(text).not.toMatch(
+      /CLAUDE_[A-Z]|\$\{?(?!VAR\b)[A-Z][A-Z_]+|%[A-Z][A-Z_]+%|Git Bash|the Write tool|~\/\.claude/,
+    );
+  });
+
+  it('has opentune in its name, because some clients show the model only the names', () => {
+    expect(name).toMatch(/^opentune-[a-z]+(?:-[a-z]+)*$/);
   });
 
   it('is at most 250 lines', () => {
@@ -124,6 +142,21 @@ describe.each(SKILL_DIRS)('skill %s pre-approves no tools', (name) => {
     const why = `${name}: allowed-tools lets Claude Code run Bash and read or write files without asking the user while this skill is loaded; remove it`;
     expect(fields.has('allowed-tools'), why).toBe(false);
     expect(mentionsAllowedTools(frontmatter), why).toBe(false);
+  });
+});
+
+describe('skills named by the server', () => {
+  // What a model reads from the server: the tool catalog and the instructions (the golden files equal the registry).
+  const GOLDEN = path.resolve(import.meta.dirname, '../golden');
+  const namedIn = (file: string): string[] =>
+    [...readFileSync(path.join(GOLDEN, file), 'utf8').matchAll(/([a-z0-9]+(?:-[a-z0-9]+)+) skill\b/g)].map(
+      (m) => m[1] ?? '',
+    );
+
+  it('exist under that name', () => {
+    const named = [...namedIn('tools-list.json'), ...namedIn('instructions.txt')];
+    expect(named).toContain('opentune-beat-grid'); // the search finds the names
+    expect(named.filter((name) => !SKILL_DIRS.includes(name))).toEqual([]);
   });
 });
 
@@ -211,4 +244,19 @@ describe('result fields named in the skills', () => {
       expect(isWord(field, srcCode), field).toBe(true);
     }
   });
+});
+
+describe('a clip without notes', () => {
+  it.each(['opentune-tuning-workflow', 'opentune-beat-grid', 'opentune-lyrics-timeline'])(
+    'says what to do with a clip that has no notes yet: %s',
+    (skill) => {
+      // Every freshly imported clip is in that state, and small models gave up there or guessed.
+      const { text } = readSkill(skill);
+      const advice = text.slice(text.indexOf('**0 notes?**'));
+      expect(text).toContain('**0 notes?**');
+      expect(advice.slice(0, 500)).toContain(
+        skill === 'opentune-beat-grid' ? ' lead-lag --paths-file ' : '`retune_speed: 0`',
+      );
+    },
+  );
 });

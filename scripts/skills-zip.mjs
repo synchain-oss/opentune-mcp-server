@@ -29,7 +29,7 @@ import { zipStored } from './mcpb.mjs';
 export const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 export const SKILLS_DIR = 'plugins/opentune/skills';
 /** The skills that go into the zip, in this order. Skills that need local tools stay out. */
-export const UPLOAD_SKILLS = Object.freeze(['tuning-workflow', 'check-results']);
+export const UPLOAD_SKILLS = Object.freeze(['opentune-tuning-workflow', 'opentune-check-results']);
 export const FRONTMATTER_FIELDS = Object.freeze([
   'name',
   'description',

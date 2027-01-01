@@ -104,7 +104,7 @@ const processingSchema = z.strictObject({
     .enum(['gpuFirst', 'cpuFirst'])
     .optional()
     .describe(
-      'gpuFirst tries the GPU, falling back to the CPU without notice; cpuFirst uses the CPU. Applied by a job: the vocoder reloads for seconds and nothing renders again. The result reads the backend in use.',
+      'gpuFirst tries the GPU and falls back to the CPU if it cannot (newer builds warn BACKEND_FALLBACK); cpuFirst uses the CPU. Applied by a job: the vocoder reloads for seconds and nothing renders again. The result reads the backend in use.',
     ),
   f0_model: z.string().min(1).max(64).optional().describe('Pitch model, one of the options of opentune_get_settings.'),
 });
@@ -244,8 +244,9 @@ const sleep = (ms: number) =>
 
 /**
  * After a change of the rendering priority: the backend OpenTune uses now, read once the job has ended (session.info).
- * OpenTune tries the GPU under gpuFirst and falls back to the CPU without a word, so the request does not say what
- * runs. A vocoder that is still reloading is waited for within a limit, and said to be reloading when it still is.
+ * OpenTune tries the GPU under gpuFirst and falls back to the CPU when it cannot; an older OpenTune says nothing and
+ * a newer one (specification 1.0.0-rc.9) adds the warning BACKEND_FALLBACK to the job result, so the request itself does
+ * not say what runs. A vocoder that is still reloading is waited for within a limit, and said to be reloading when it still is.
  * A job does not wait for a vocoder that was not ready before the call (rule 4), and it can then end before the vocoder
  * loads again; what is read afterwards may still be the backend from before. Then `confirmed` is false with its reason
  * (`vocoder_not_ready_before_change`, or `ready_state_unavailable` when the vocoder could not be read before the call),
@@ -366,7 +367,7 @@ const JOB_MEMBER_TEXT: readonly (readonly [member: string, text: string])[] = [
     'vocoderWeight',
     'a new vocoder weight makes every content render again once it has loaded, and not at all if it cannot be loaded',
   ],
-  ['renderingPriority', 'a new rendering priority makes the vocoder load again and renders no content again'],
+  ['renderingPriority', 'a new rendering priority makes the vocoder load again and normally renders no content again'],
 ];
 
 /**
@@ -404,6 +405,25 @@ function combined(results: readonly Rendered[]): Outcome {
       results: results.map((result) => ({ method: result.method, ...result.body })),
     },
   };
+}
+
+/**
+ * A failed settings job that carries the write result of what it committed: a server that keeps the new values when
+ * the vocoder does not take them (PROTOCOL.md section 12.7 rule 5) fails the job with executed true and the result,
+ * whose revert line puts the previous values back. It is rendered next to the error, so the agent sees what stayed
+ * instead of assuming a rollback. A failed job without a usable result (a server that took its changes back, or a job
+ * that failed before it changed anything) is left as it is.
+ */
+function withCommitted(
+  failure: Extract<Outcome, { ok: false }>,
+  step: Step,
+  job: Json,
+): Extract<Outcome, { ok: false }> {
+  if (step.method !== 'prefs.set' || !isObject(job.result)) return failure;
+  // The vocoder did not take the new values, so no render is certain: the wording is that of a weight that has not loaded.
+  const committed = writeOutcome(job.result, renderContext(step.method, job.result, false));
+  if (!committed.ok) return failure;
+  return { ...failure, context: { ...failure.context, committed_before_failure: committed.body } };
 }
 
 /** Runs every group in order; the first failure stops the call and carries what the earlier ones applied. */
@@ -471,7 +491,7 @@ async function runSteps(
       };
     }
     const state = jobState(job);
-    if (state === 'failed') return stop(jobFailure(job));
+    if (state === 'failed') return stop(withCommitted(jobFailure(job), step, job));
     if (state === 'cancelled') {
       const outcome = writeOutcome(job.result, renderContext(step.method, job.result, false));
       results.push({

@@ -432,7 +432,7 @@ const setKey: Handler = (context) => {
   if (params.expectedKeyRevision !== undefined) expectKeyRevision(content, params.expectedKeyRevision);
   const wanted = params.key as KeyInput;
   const previous = content.key;
-  if (previous !== null && previous.root === wanted.root && previous.scale === wanted.scale) {
+  if (previous?.root === wanted.root && previous.scale === wanted.scale) {
     return noOpResult(context, content);
   }
   const done = commit(world, content, {
@@ -485,6 +485,7 @@ const setPitchShift: Handler = (context) => {
     mutate() {
       content.pitchShift = { semitones: wanted.semitones, cents: wanted.cents };
       world.touch(content, 'pitchShift');
+      if (world.pitchShiftChangesRevision) content.revision = world.mint('r');
     },
     undo: PITCH_SHIFT,
     rerender: true,

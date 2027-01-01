@@ -7,12 +7,27 @@
 // and that have not announced themselves yet, other OpenTune processes without a discovery file,
 // and finally the configured executable. Starting OpenTune is opentune_launch's job.
 //
+// Every announced instance also carries `build` (what its discovery file says about the source of the build; session.hello
+// does not check that) and `pairing` (whether that is one of the builds this version of the server was checked with,
+// src/compat/pairing.ts). A READY instance, whose serverProof, instanceId and pid session.hello confirmed, adds an entry
+// to `warnings` when its build is not listed; any other instance is marked `instanceVerified: false` and makes no
+// warning, because nothing says the file belongs to a live instance. A warning only: the state and its next step stay.
+//
 // A ready instance is also asked what its window shows (ui.getState, capability ui.bridge): the first-run
 // welcome page and any dialog make OpenTune refuse every write (BUSY modal_open). Said here, the agent closes
 // it before the first write instead of meeting the refusal there. A failed read leaves READY as it is.
 
 import { z } from 'zod';
 
+import {
+  currentRecord,
+  forInstance,
+  identityOf,
+  pairingFor,
+  pairingWarning,
+  platformName,
+  type InstancePairing,
+} from '../compat/pairing.js';
 import type { DiscoveryEntry } from '../discovery/file.js';
 import { troubleshootingUrl } from '../errors/next-step.js';
 import { OtcpError, type NextStep } from '../errors/tool-error.js';
@@ -70,7 +85,8 @@ export const STATUS_TEXT: Readonly<Record<StatusState, { readonly summary: strin
     summary: 'OpenTune is running without the control API.',
     step: user(
       'Ask the user to save their work and quit OpenTune, then start it again with opentune_launch (or the user ' +
-        'starts a build with the control API using the --control-api option). Never close OpenTune yourself.',
+        'opens OpenTune-AI.cmd, on macOS OpenTune-AI.command, in the folder of the test build; the OpenTune executable ' +
+        'opened directly has no control API). Never close OpenTune yourself.',
     ),
   },
   NOT_RUNNING: {
@@ -92,7 +108,8 @@ export const STATUS_TEXT: Readonly<Record<StatusState, { readonly summary: strin
     summary: 'No OpenTune build with the control API is configured for this server.',
     step: user(
       'Ask the user to set OPENTUNE_MCP_OPENTUNE_PATH to the absolute path of an OpenTune executable with the control ' +
-        'API ("opentune-mcp doctor" checks the setup), or to start such a build with the --control-api option.',
+        'API ("opentune-mcp doctor" checks the setup), or to start such a build with OpenTune-AI.cmd (macOS: ' +
+        'OpenTune-AI.command) in its folder.',
     ),
   },
   WSL_UNSUPPORTED_RUNTIME: {
@@ -206,9 +223,15 @@ const pick = (value: unknown, keys: readonly string[]): Json | null => {
   return Object.fromEntries(keys.filter((key) => key in source).map((key) => [key, source[key]]));
 };
 
+type InstanceResult = Json & { state: StatusState; pairing: InstancePairing };
+
 /** What one instance reports; strings from OpenTune appear only as values. */
-async function instanceStatus(ctx: ToolContext, entry: DiscoveryEntry): Promise<Json & { state: StatusState }> {
-  const base = instanceSummary(entry);
+async function instanceStatus(ctx: ToolContext, entry: DiscoveryEntry): Promise<InstanceResult> {
+  // What the discovery file says about the build and whether that is one this server version was checked with. Until
+  // session.hello confirms the instance the pairing is marked as not verified; only a READY instance gets a warning.
+  const identity = identityOf(entry);
+  const pairing = pairingFor(identity, currentRecord(), platformName(ctx.platform));
+  const base = { ...instanceSummary(entry), build: identity, pairing: forInstance(pairing, false) };
   if (!entry.protocolMajors.includes(PROTOCOL_MAJOR)) {
     return { ...base, state: 'PROTOCOL_MISMATCH', reason: 'major_not_served', protocolMajors: entry.protocolMajors };
   }
@@ -222,6 +245,7 @@ async function instanceStatus(ctx: ToolContext, entry: DiscoveryEntry): Promise<
   const block = await windowBlock(session);
   const ready = {
     ...base,
+    pairing: forInstance(pairing, true),
     state: 'READY' as const,
     reason: null,
     protocol: session.hello.protocol,
@@ -298,6 +322,12 @@ export async function getStatus(ctx: ToolContext, instanceId: string | undefined
       entries = [chosen.entry];
     }
     const instances = await Promise.all(entries.map((entry) => instanceStatus(ctx, entry)));
+    // Only a READY instance (confirmed by session.hello) is warned about; the pairing is the one of the instance entry.
+    const warnings = entries.flatMap((entry, i) => {
+      const instance = instances[i];
+      const warning = instance?.state === 'READY' ? pairingWarning(entry.instanceId, instance.pairing) : null;
+      return warning === null ? [] : [warning];
+    });
     const readyCount = instances.filter((i) => i.state === 'READY').length;
     const first = readyCount > 0 ? instances.find((i) => i.state === 'READY') : instances[0];
     const state = first?.state ?? 'NOT_READY';
@@ -329,7 +359,12 @@ export async function getStatus(ctx: ToolContext, instanceId: string | undefined
     return status(
       state,
       reason,
-      { ...extra, instances, ...(words === null ? {} : { blockedBy: blocked }) },
+      {
+        ...extra,
+        instances,
+        ...(words === null ? {} : { blockedBy: blocked }),
+        ...(warnings.length === 0 ? {} : { warnings }),
+      },
       summary === STATUS_TEXT[state].summary ? undefined : summary,
       words?.step,
     );

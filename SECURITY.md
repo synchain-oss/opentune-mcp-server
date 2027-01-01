@@ -7,7 +7,7 @@
 | latest minor (x.Y.*) | ✅ |
 | older | ❌ |
 
-Nothing has been released yet. Once releases exist, only the latest minor version line receives security fixes; please upgrade to it and reproduce there first.
+Only the latest minor version line receives security fixes; please upgrade to it and reproduce there first.
 
 ## Reporting a vulnerability
 
@@ -25,7 +25,7 @@ Reports in English or Chinese are both welcome. Please include, where you can: t
 
 ## Threat model in short
 
-Processes running as the same OS user are trusted: they can already read that user's files and control their desktop applications. Not trusted: other OS users on the same machine, web pages open in a browser, and any text that reaches the model's context, including names, paths and metadata that OpenTune returns. The full threat model of the control protocol will be published in `spec/otcp/v1/SECURITY.md`.
+Processes running as the same OS user are trusted: they can already read that user's files and control their desktop applications. Not trusted: other OS users on the same machine, web pages open in a browser, and any text that reaches the model's context, including names, paths and metadata that OpenTune returns. The full threat model of the control protocol is in [`spec/otcp/v1/SECURITY.md`](spec/otcp/v1/SECURITY.md).
 
 ## Scope
 

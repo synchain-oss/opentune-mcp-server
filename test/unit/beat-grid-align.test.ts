@@ -10,11 +10,12 @@ import path from 'node:path';
 
 import { afterEach, describe, expect, it } from 'vitest';
 
-import * as beatGridModule from '../../plugins/opentune/skills/beat-grid/scripts/beat-grid.mjs';
+import * as beatGridModule from '../../plugins/opentune/skills/opentune-beat-grid/scripts/beat-grid.mjs';
 import { tempDir } from '../support/context.js';
 import {
   backingTrack,
   irregularHits,
+  lcg,
   steadyHits,
   vocalTrack,
   wavFile,
@@ -34,17 +35,27 @@ interface AlignResult {
   backing: { sampleRate: number; channels: number; bitsPerSample: number; format: string; seconds: number };
   warnings: { code: string; detail: string }[];
 }
+interface LeadLagResult {
+  result: 'clear' | 'two_possible' | 'none';
+  leadLagMs: number | null;
+  possibleMs: number[];
+  meaning: string;
+  strength: number;
+  parts: number;
+  conventions: Record<string, string>;
+}
 interface BeatGridModule {
   ALIGN_MIN_CONFIDENCE: number;
   BeatGridError: new (code: string, detail: string, exitCode?: number) => Error & { code: string; exitCode: number };
   align: (options: Json) => AlignResult;
   crossCorrelation: (a: Float64Array, b: Float64Array, maxLag: number) => Float64Array;
+  leadLag: (options: Json) => LeadLagResult;
   frameEnergies: (file: string) => { energies: number[]; info: Json };
   main: (argv: string[], options?: Json) => Promise<number>;
   onsetEnvelope: (energies: number[]) => Float64Array;
   pickPeak: (correlation: Float64Array, maxLag: number) => Json;
 }
-const { ALIGN_MIN_CONFIDENCE, align, crossCorrelation, frameEnergies, main, onsetEnvelope, pickPeak } =
+const { ALIGN_MIN_CONFIDENCE, align, crossCorrelation, frameEnergies, leadLag, main, onsetEnvelope, pickPeak } =
   beatGridModule as unknown as BeatGridModule;
 
 const cleanup: (() => unknown)[] = [];
@@ -179,6 +190,8 @@ describe('align: the offset of a vocal against a backing track', () => {
     expect(result.warnings.find((w) => w.code === 'LOW_CONFIDENCE')?.detail).toContain(
       'times better than the next best',
     );
+    // The way on is in the result itself.
+    expect(result.warnings.find((w) => w.code === 'LOW_CONFIDENCE')?.detail).toContain('lead-lag (same files, --bpm');
     expect(result.nextBest).not.toBeNull();
   });
 
@@ -202,6 +215,112 @@ describe('align: the offset of a vocal against a backing track', () => {
     expect(result).toMatchObject({ lagSec: 0, confidence: 0, confident: false });
     expect(result.warnings.map((w) => w.code)).toEqual(['NO_ONSETS']);
     expect(result.warnings[0]?.detail).toContain('the vocal file');
+  });
+});
+
+describe('lead-lag: how early or late a vocal is, from the audio alone', () => {
+  const BPM = 120;
+  const QUARTERS = steadyHits(46, 0.5);
+  const EIGHTHS = steadyHits(92, 0.25);
+  /** A vocal that sings about two thirds of `times`, each up to 25 ms off, and is `late` seconds late overall. */
+  function song(times: readonly number[], backingTimes: readonly number[], late: number, seed = 11) {
+    const dir = folder();
+    const random = lcg(seed);
+    const sung = times.filter(() => random() < 0.65).map((t) => t + (random() - 0.5) * 0.05);
+    const vocal = path.join(dir, 'vocal.wav');
+    const backing = path.join(dir, 'backing.wav');
+    fs.writeFileSync(vocal, wavFile([vocalTrack(sung, late, RATE, SECONDS)], { rate: RATE, bits: 16 }));
+    fs.writeFileSync(backing, wavFile([backingTrack(backingTimes, RATE, SECONDS)], { rate: RATE, bits: 16 }));
+    return { vocal, backing, bpm: BPM };
+  }
+
+  it.each([
+    ['late', 0.045],
+    ['early', -0.06],
+    ['late', 0.15], // more than a quarter of a beat: a search that stops there finds nothing, or something else
+  ])('finds a vocal that is constantly %s (%f s) over a steady beat', (word, late) => {
+    const result = leadLag(song(QUARTERS, QUARTERS, late));
+    expect(result.result).toBe('clear');
+    expect(Math.abs((result.leadLagMs ?? 0) - late * 1000)).toBeLessThanOrEqual(10);
+    expect(result.possibleMs).toEqual([result.leadLagMs]);
+    expect(result.meaning).toContain(`${String(Math.abs(result.leadLagMs ?? 0))} ms ${word}`);
+    expect(result.meaning).toContain('If both files start together');
+  });
+
+  it('finds it over eighth notes too, and names both answers when the audio fits two', () => {
+    const near = leadLag(song(QUARTERS, EIGHTHS, 0.045));
+    expect(near.result).toBe('clear');
+    expect(Math.abs((near.leadLagMs ?? 0) - 45)).toBeLessThanOrEqual(10);
+    // 150 ms late is as much 100 ms early for the next eighth note: only a listener can tell.
+    const far = leadLag(song(QUARTERS, EIGHTHS, 0.15));
+    expect(far).toMatchObject({ result: 'two_possible', leadLagMs: null });
+    expect(far.possibleMs).toHaveLength(2);
+    expect(Math.abs((far.possibleMs[0] ?? 0) + 100)).toBeLessThanOrEqual(10);
+    expect(Math.abs((far.possibleMs[1] ?? 0) - 150)).toBeLessThanOrEqual(10);
+    expect(far.meaning).toMatch(/either \d+ ms early or \d+ ms late.*ask the user/);
+  });
+
+  it('leaves out the parts in which nobody sings', () => {
+    // 60 s, and the singer rests from 15 to 45 s, over a noise floor as in a real recording.
+    const dir = folder();
+    const random = lcg(5);
+    const beats = steadyHits(118, 0.5);
+    const sung = vocalTrack(
+      beats.filter((t) => (t < 14 || t > 45) && random() < 0.7),
+      0.045,
+      RATE,
+      60,
+    );
+    for (let i = 0; i < sung.length; i++) sung[i] = (sung[i] ?? 0) + (random() - 0.5) * 0.002;
+    const vocal = path.join(dir, 'vocal.wav');
+    const backing = path.join(dir, 'backing.wav');
+    fs.writeFileSync(vocal, wavFile([sung], { rate: RATE, bits: 24 }));
+    fs.writeFileSync(backing, wavFile([backingTrack(beats, RATE, 60)], { rate: RATE, bits: 16 }));
+    const result = leadLag({ vocal, backing, bpm: BPM });
+    expect(result.result).toBe('clear');
+    expect(Math.abs((result.leadLagMs ?? 0) - 45)).toBeLessThanOrEqual(10);
+    expect(result.parts).toBe(12); // of 24
+  });
+
+  it('gives no number for a free rhythm, a short file and silence', () => {
+    for (const seed of [1, 2, 3, 4, 5, 6, 7, 8]) {
+      const result = leadLag(song(irregularHits(40, seed), EIGHTHS, 0, seed));
+      expect(result, String(seed)).toMatchObject({ result: 'none', leadLagMs: null, possibleMs: [] });
+      expect(result.meaning).toContain('give no number');
+    }
+    const dir = folder();
+    const write = (name: string, samples: Float32Array): string => {
+      const file = path.join(dir, name);
+      fs.writeFileSync(file, wavFile([samples], { rate: RATE, bits: 16 }));
+      return file;
+    };
+    const backing = write('backing.wav', backingTrack(QUARTERS, RATE, SECONDS));
+    const short = write('short.wav', vocalTrack(QUARTERS, 0.04, RATE, 10));
+    expect(leadLag({ vocal: short, backing, bpm: BPM })).toMatchObject({ result: 'none', parts: 4 });
+    const silent = write('silent.wav', new Float32Array(RATE * SECONDS));
+    expect(leadLag({ vocal: silent, backing, bpm: BPM })).toMatchObject({ result: 'none', parts: 0 });
+  });
+
+  it('says that the number is not a placement, and wants a sensible tempo and both files', () => {
+    const files = song(QUARTERS, QUARTERS, 0.045);
+    expect(leadLag(files).conventions.gridOffsetSec).toContain('never add it');
+    expect(() => leadLag({ ...files, bpm: 0 })).toThrow(/--bpm/);
+    expect(() => leadLag({ ...files, bpm: undefined })).toThrow(/--bpm/);
+    expect(() => leadLag({ vocal: files.vocal, bpm: BPM })).toThrow(/--backing/);
+  });
+
+  it('runs from the command line with the paths file of align, and asks for the tempo', async () => {
+    const { vocal, backing } = song(QUARTERS, QUARTERS, 0.045);
+    const pathsFile = path.join(path.dirname(vocal), 'paths.json');
+    fs.writeFileSync(pathsFile, JSON.stringify({ vocal, backing, input: backing }));
+    let out = '';
+    const options = { out: (t: string) => (out += t), err: () => undefined };
+    expect(await main(['lead-lag', '--paths-file', pathsFile, '--bpm', '120'], options)).toBe(0);
+    expect(JSON.parse(out)).toMatchObject({ command: 'lead-lag', result: 'clear', bpm: 120 });
+    out = '';
+    expect(await main(['lead-lag', '--paths-file', pathsFile], options)).toBe(2);
+    expect(out).toContain('lead-lag needs --bpm');
+    expect(await main(['lead-lag', '--paths-file', pathsFile, '--bpm', '5'], options)).toBe(2);
   });
 });
 

@@ -8,7 +8,7 @@
 
 import { describe, expect, it } from 'vitest';
 
-import * as beatGridModule from '../../plugins/opentune/skills/beat-grid/scripts/beat-grid.mjs';
+import * as beatGridModule from '../../plugins/opentune/skills/opentune-beat-grid/scripts/beat-grid.mjs';
 
 type Json = Record<string, unknown>;
 interface Op {

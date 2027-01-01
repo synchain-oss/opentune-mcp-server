@@ -15,8 +15,9 @@
 //                                                    test/golden/tools-list.json
 //
 // `mcpb validate` comes from the pinned install in scripts/mcpb-tool (package.json + lockfile, so
-// npm verifies every package's integrity). It lives outside the root package: the root audit has
-// no tolerance for advisories and the tool is not shipped.
+// npm verifies every package's integrity). It lives outside the root package because the tool is
+// not shipped; the npm audit gate reads its lockfile separately and treats it as build tooling
+// (scripts/lib/audit.mjs).
 
 import { spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';

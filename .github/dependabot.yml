@@ -1,8 +1,12 @@
 # SPDX-FileCopyrightText: Copyright (c) 2026 Synchain
 # SPDX-License-Identifier: MIT
 #
-# 每个生态每月一个分组 PR（open-pull-requests-limit: 1 + 全部依赖进同一个分组），开到默认分支 dev。
+# 每个生态每月一个分组 PR（open-pull-requests-limit: 1 + 全部依赖进同一个分组），开到默认分支 dev；
+# 例外：根目录 npm 的 @modelcontextprotocol/server 不进分组，另开一个 PR，所以那一条的上限是 2。
 # 依赖升级只在维护者预览与批准后合入。安全更新由仓库的 Dependabot security updates 另行发起。
+# scripts/ 下两个自带 lockfile 的工具包也各有一条 npm 配置，但 open-pull-requests-limit: 0 关掉了每月升级，
+# 只用来给它们的安全更新打上统一标签，所以「每个生态每月一个分组 PR」不变。
+# prio/P3 只是自动打的起始值：Dependabot 不能按严重度打标签，安全更新由维护者分拣时上调（CLAUDE.md §9）。
 # workflow 里的 action 都 pin 了 40 位 SHA，行尾注释写版本号，Dependabot 会连同注释一起更新。
 version: 2
 updates:
@@ -14,7 +18,7 @@ updates:
     groups:
       github-actions:
         patterns: ["*"]
-    labels: ["type/deps"]
+    labels: ["type/deps", "prio/P3"]
     commit-message:
       prefix: ci
       include: scope
@@ -23,11 +27,43 @@ updates:
     directory: /
     schedule:
       interval: monthly
-    open-pull-requests-limit: 1
+    # 分组 PR 一个，@modelcontextprotocol/server 一个；上限为 1 时后者会占住名额，挡住分组 PR。
+    open-pull-requests-limit: 2
     groups:
       npm:
         patterns: ["*"]
-    labels: ["type/deps"]
+        # SDK 的代码会打进发布的 bundle，升级时可能要跟着改本仓代码（例子见 issue #169），所以单独开 PR，不挡住分组 PR。
+        # 这里不用 ignore：带版本范围的 ignore 会连安全更新一起挡掉。
+        exclude-patterns: ["@modelcontextprotocol/server"]
+    # typescript 的大版本等 typescript-eslint 支持后再升;@types/node 的大版本跟随支持的最低 Node(engines:>=22)。
+    ignore:
+      - dependency-name: typescript
+        update-types: ["version-update:semver-major"]
+      - dependency-name: "@types/node"
+        update-types: ["version-update:semver-major"]
+    labels: ["type/deps", "prio/P3"]
+    commit-message:
+      prefix: chore
+      include: scope
+
+  # 只管安全更新：limit 为 0 时不开版本升级 PR，安全更新不受这个上限影响。
+  - package-ecosystem: npm
+    directory: /scripts/mcpb-tool
+    schedule:
+      interval: monthly
+    open-pull-requests-limit: 0
+    labels: ["type/deps", "prio/P3"]
+    commit-message:
+      prefix: chore
+      include: scope
+
+  # 只管安全更新：limit 为 0 时不开版本升级 PR，安全更新不受这个上限影响。
+  - package-ecosystem: npm
+    directory: /scripts/claude-cli
+    schedule:
+      interval: monthly
+    open-pull-requests-limit: 0
+    labels: ["type/deps", "prio/P3"]
     commit-message:
       prefix: chore
       include: scope

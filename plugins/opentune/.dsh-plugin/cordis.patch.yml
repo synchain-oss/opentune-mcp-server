@@ -1,0 +1,24 @@
+# SPDX-FileCopyrightText: Copyright (c) 2026 Synchain
+# SPDX-License-Identifier: MIT
+#
+# The OpenTune plugin for DeepSeek Harness (DSH): the skills of this package and the MCP server from npm.
+# The skills folder is looked up through the installed package, because a relative path here would be read
+# from the profile folder. OPENTUNE_MCP_OPENTUNE_PATH is passed on from the environment DSH was started in.
+- insert:
+    - id: opentune-skills
+      name: "@deepseek-ai/dsh-skill-filesystem"
+      config:
+        providerName: opentune
+        includeDefaultRoots: false
+        customSkillDirs:
+          - !!js process.getBuiltinModule('node:path').join(process.getBuiltinModule('node:path').dirname(process.getBuiltinModule('node:module').createRequire(baseUrl).resolve('@synchain/opentune-plugin/package.json')), 'skills')
+    - id: opentune-mcp
+      name: "@deepseek-ai/dsh-mcp-client"
+      config:
+        serverName: opentune
+        transport: stdio
+        command: npx
+        args: ["-y", "@synchain/opentune-mcp"]
+        env:
+          OPENTUNE_MCP_OPENTUNE_PATH: !!js process.env.OPENTUNE_MCP_OPENTUNE_PATH ?? ''
+        toolCallTimeoutMs: 600000

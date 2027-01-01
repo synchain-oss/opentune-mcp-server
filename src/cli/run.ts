@@ -3,14 +3,14 @@
 
 import { SERVER_NAME, VERSION } from '../version.js';
 import { parseArgs } from './args.js';
-import type { ClientName } from './client-config.js';
+import { CLIENTS, type ClientName } from './client-config.js';
 
 /** Exit code for invalid command-line usage (same convention as most CLIs). */
 export const EXIT_USAGE = 2;
 
 export const USAGE = `Usage: ${SERVER_NAME} [--help | --version]
        ${SERVER_NAME} doctor [--json]
-       ${SERVER_NAME} doctor --client <claude-code|claude-desktop|cursor> [--full-paths]
+       ${SERVER_NAME} doctor --client <name> [--full-paths]
 
 OpenTune MCP Server (by Synchain): a local MCP server that lets AI agents
 operate OpenTune Standalone. MCP clients start it with no arguments; it then
@@ -27,7 +27,8 @@ Commands:
   doctor --client <name>
                  Print the configuration that registers this server with a
                  client; it writes nothing. The home directory is shown as ~
-                 unless --full-paths is given.
+                 unless --full-paths is given. Names: ${CLIENTS.slice(0, 4).join(', ')},
+                 ${CLIENTS.slice(4).join(', ')}.
 
 Documentation: https://github.com/synchain-oss/opentune-mcp-server#readme
 `;

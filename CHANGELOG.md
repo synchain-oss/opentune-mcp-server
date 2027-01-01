@@ -6,6 +6,246 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html). The OTCP protocol specification in `spec/otcp/v1/` is
 versioned separately and has its own changelog.
 
+## [Unreleased]
+
+## [0.3.0] - 2027-01-01
+
+The third public version of OpenTune MCP Server (by Synchain). The plugin and its four skills, made for Claude Code until
+now, also work in Codex, Antigravity, DSH and WorkBuddy; macOS on Apple silicon is supported (pre-release); and every
+version says which OpenTune builds it was checked with. The tools are the same 28. The four packages are built from the
+same version, as before: the npm package `@synchain/opentune-mcp`, the MCPB package, the plugin `opentune` and the skills zip.
+
+**When you update the Claude Code plugin:** the skills have new names, so their commands are now `/opentune:opentune-…` (see Changed).
+
+**When you update the skills in Claude Desktop:** first remove the uploaded skills `tuning-workflow` and `check-results`. The new
+ones are named `opentune-tuning-workflow` and `opentune-check-results` and do not replace them.
+
+The OTCP specification in `spec/otcp/v1/` was released as `1.0.0` with the text of `1.0.0-rc.9`. This server does not change what it
+sends to OpenTune; the specification, its mock and the text of the results do. The existing test builds implement `rc.8`, so
+the new warnings and the new media folder do not show up with them (`docs/contract-changes/20261031-spec-rc9.md`).
+
+The control API was merged into upstream OpenTune on 2026-11-16 (YuFeng926/OpenTune#52). It is off by default (CMake
+option `OPENTUNE_ENABLE_CONTROL_API`) and the official releases come without it (the source of 1.8.3 and 1.8.4, the latest, contains it), so a build that has it is still
+unofficial. Since 2026-12-12 upstream speaks protocol 2 (1.8.4 and later source); this server accepts only protocol 1. The fork is no longer maintained and publishes no new test builds; the existing ones stay. The OTCP
+specification in `spec/otcp/v1/` is now `1.1.0` (not released, no tag): it also describes the behaviour of the merged code,
+which has not been verified against a real build. The record of the change is
+`docs/contract-changes/20261116-upstream-merged.md`.
+
+### Added
+
+- The four skills and the server work in Codex, Antigravity (agy), DSH and WorkBuddy as in Claude Code. New
+  manifests: `plugins/opentune/.codex-plugin/`, `.antigravity-plugin/`, `mcp_config.json`, `package.json` with
+  `.dsh-plugin/cordis.patch.yml`, and the marketplace files `.agents/plugins/marketplace.json` (Codex) and
+  `.workbuddy-plugin/marketplace.json`. Codex, Antigravity and DSH start the server with `npx -y @synchain/opentune-mcp`.
+  In WorkBuddy AI 5.13.4 the server (Add MCP) and the skills (its skills folder) were tried with a small model on a real
+  OpenTune; its plugin page depends on the account and was not available there. `npm run plugin:build` refuses manifests that disagree.
+- The skills say what to do with a clip that has no notes yet, which is the state of every freshly imported clip. `opentune-beat-grid`
+  gives the average lead or lag of the vocal from the audio alone (new command `lead-lag`), without changing the project. It
+  gives a number only when the parts of the song agree on it, and names both when the audio fits two. `align` names that command
+  when its comparison is not sure, and `timing-plan` warns (`FEW_ONSETS`) when it compared fewer than 8 onsets. `opentune-tuning-workflow` and
+  `opentune-lyrics-timeline` create the notes of the wanted word only, then change them. Found by running small models on a real
+  OpenTune.
+- The description of `opentune_get_notes` names the skill `opentune-beat-grid`, its new name. See
+  `docs/contract-changes/20261231-get-notes-skill-name.md`.
+- `compatibility.json` can name the platforms a build was checked on (`verifiedOn`). This version was run against
+  `synchain-test/v1.8.0-ctl.3` on Windows x64 only: the documents say so, and on macOS `opentune_get_status` and the doctor report that
+  build as listed, not as tested.
+- `opentune-mcp doctor --client` knows `codex`, `agy`, `dsh` and `workbuddy`. It prints how to install the plugin, and then how to
+  register the server alone. See `docs/install.md` and `docs/TROUBLESHOOTING.md` (both languages).
+- Every release says which OpenTune build it goes with. `compatibility.json` (new, at the root) is the one record, a
+  list per server version of the OpenTune builds that go with it (test build tags, upstream commits, official
+  releases), each marked as checked or as "listed, not verified with this version of the server". From it are generated the version
+  table of `docs/COMPATIBILITY.md`, the "Which OpenTune build to use" box of both READMEs (`npm run compat:update`; a
+  unit test and `npm run compat:check` fail when they differ) and the "Works with OpenTune" section at the top of the
+  release notes; `release.yml` stops before it builds anything when the version has no record. The records of `0.1.0`
+  (`synchain-test/v1.8.0-ctl.1`) and `0.2.0` (`ctl.2`, `ctl.3`) are written from what they shipped with, and the one for
+  `0.3.0` lists `ctl.3` (checked on Windows x64), and `ctl.2` and upstream `standalone` at `86bf698` (built
+  with the control API on), these two not verified with this version; a `ctl.1` user gets the warning. A
+  bundle compares a running build with the record of its own version, and with the one named `unreleased` only when it has none. `docs/RELEASE.md` describes the step.
+- `opentune_get_status` and `opentune-mcp doctor` (new check `OT_BUILD_PAIRING`) report which build is running (`appVersion`,
+  `build.commit`, `build.tag`, `buildTag`, read from the discovery file, which nothing confirms: `session.hello` checks
+  the instance, not these members) and whether it is one of the builds this version was checked with. A build is recognised by its commit or a tag, never by the version alone. One that is not listed, or
+  that reports neither a commit nor a tag, adds a warning (`BUILD_NOT_LISTED`, `BUILD_NOT_IDENTIFIED`) with a next step
+  that points to `docs/COMPATIBILITY.md` when the instance is `READY`; the pairing of any other instance is marked
+  `instanceVerified: false` and makes no warning. The state stays `READY` and nothing is refused. No tool description changed.
+- Two warnings, with a mock that produces them, rendering templates and golden files. `BACKEND_FALLBACK` (`data`:
+  `requested`, `actual`) is carried by the job result of `prefs.set` when the call changed the rendering priority to
+  `gpuFirst` and the backend in use is `cpu`. `ASIO_RATE_NOT_RESTORED` (subject `{"singleton":"audioDevice"}`, `data`:
+  `deviceName`, `sampleRateHz`) is carried by `audio.set` when the device type or the output device changed to ASIO and
+  OpenTune could not put the previous sample rate back: the switch goes on, and the warning tells the user to check the
+  rate in the driver. The rendering text of the server is English only; the Chinese wording of `BACKEND_FALLBACK`
+  is in `docs/TROUBLESHOOTING.zh-CN.md`.
+- The specification vectors `audio/set-asio-rate-not-restored`, `audio/set-asio-rate-not-needed`,
+  `prefs/set-rendering-priority-fallback` and `prefs/set-rendering-priority-gpu`, with the vector members
+  `given.gpu` and `given.audio.asioRateRestoreFails`.
+- macOS support (Apple silicon), for the macOS test build `synchain-test/v1.8.0-ctl.3` and later. Discovery, the
+  launch contract and the process probe were already macOS-compatible and are unchanged apart from a tested parser for
+  the start time that `ps` reports. `opentune_launch` starts the configured program directly (`shell: false`,
+  detached, in the folder of the program); the test build's `OpenTune-AI.command` is that program, with
+  `opentune-control.json` beside it. `opentune-mcp doctor`: `OT_OPENTUNE_PATH` hints at the script when the path names
+  the executable inside an app bundle, `OT_NO_OFFICIAL_INSTALL` looks for `/Applications/OpenTune.app` and reads the
+  version from its `Info.plist` (`CFBundleShortVersionString`; read-only, nothing is installed or started),
+  `OT_VERSION_UNSUPPORTED` asks for 1.8.0 or later there, `OT_MODELS_MISSING` follows the search order of the official
+  app, `OT_MODELS_SHADOWED` also looks into app bundles beside the configured file, and `OT_D3D12_NOT_COPIED` reports
+  "Not applicable" (no new status or check ID). `docs/TROUBLESHOOTING.md` (both languages) has a section on the
+  Gatekeeper block of the first start and the macOS notes of the existing sections; README, `docs/install.md`,
+  `docs/features.md` and `docs/COMPATIBILITY.md` name macOS as supported (pre-release). The full tier of CI runs the
+  unit tests and the stdio smoke test on `macos-15` with Node.js 24.
+
+### Changed
+
+- The skills no longer depend on one client. They are renamed to `opentune-tuning-workflow`, `opentune-check-results`,
+  `opentune-beat-grid` and `opentune-lyrics-timeline`, because some clients show a skill without the name of its plugin;
+  in Claude Code the commands are now `/opentune:opentune-…`. Script paths are relative to the folder of the skill, the
+  commands work in PowerShell, cmd, bash and zsh, and the scripts take `--home`. Without it, the analyzer and the models
+  go to `~/.opentune-mcp/`, shared by all clients; an earlier install in the data folder of the Claude Code plugin is
+  found and used, unless `OPENTUNE_LYRICS_HOME` or `OPENTUNE_BEATS_HOME` names another folder: these now come first. No skill is longer than what Antigravity loads (24,000 bytes).
+- `opentune_get_status` and `opentune_launch` name the file that starts OpenTune with the control API (`OpenTune-AI.cmd`, on macOS
+  `OpenTune-AI.command`) when the user has to start it, instead of the option `--control-api`.
+- The skills are stricter where small models guessed: a word of the lyrics is never found by counting notes, and without
+  a timeline the agent asks for a time range.
+- The media folder of a project file is `<file name without extension>_Media` beside the target `.otproj`, instead of
+  one `Project_Media` folder that all the project files of a directory shared. OpenTune writes the media files again at
+  every save, through a temporary file, so no file stays half written. Save, Save As and `project.saveCopy` all follow
+  the target path; only a media folder of the same name with no `.otproj` of that name is replaced, and
+  `project.saveCopy` reports `ALREADY_EXISTS` by looking at the `.otproj` alone. In this server, the old version of a
+  project (`<name>.oldversion`) now gets a copy of `<name>_Media` (the `Project_Media` folder of an earlier OpenTune
+  is still copied when there is no `<name>_Media`). With a build that implements `rc.9`, the autosave copies get a
+  media folder of their own each (`mediaFolder` in the result), and each copy holds a full set of the audio, so
+  `<name>.autosave` takes about the size of the audio times up to 10. A build that implements `rc.8` (the test builds
+  `ctl.2` and `ctl.3`) keeps the audio of all the copies in one `Project_Media` folder inside `<name>.autosave`, and the
+  protocol version on the wire cannot tell the two apart, so the tool looks at the file system after it has written a
+  copy: `mediaFolder` is the folder of the copy when it exists, else the shared `Project_Media` (the summary then says
+  that every copy shares it, that a file of the same name is replaced and that the server does not delete it), else
+  null with the reason `media_folder_not_found`. The fixed sentence of the other save modes names both layouts, and
+  the `mediaFolder` of the result of `save_as` and of `opentune_save_project_overwrite` is found the same way after the
+  write: `<name>_Media`, else the `Project_Media` next to the file, else null with the reason `media_folder_not_found`
+  (a save to the project's own file still names no folder: `project_path_not_given`).
+- `opentune_save_project` with `mode: autosave` keeps the newest 10 copies instead of 50, and when it rolls a copy
+  away it deletes the media folder of that copy with it: the one folder whose path is computed from the name of the
+  copy (`<copy name>_Media`), its regular files and then the folder, never a pattern. A copy that could not be deleted
+  keeps its folder. A copy that has no folder of its own (the `rc.8` layout above) is no failure. `couldNotRemove`
+  counts the copies that could not be deleted; the new member `audioFoldersCouldNotRemove` counts the deleted copies
+  whose folder could not be deleted, and the summary says so with its own sentence ("The audio folders of N deleted
+  copies could not be deleted."), apart from the sentence about copies. Neither raises an error. The first autosave
+  after the update deletes every copy beyond the newest 10, each with its media folder.
+- The description of the setting `rendering_priority` of `opentune_set_settings` no longer says that the fall back to
+  the CPU happens without notice: a build that implements specification `1.0.0-rc.9` adds the warning
+  `BACKEND_FALLBACK` to the result, and an older build says nothing (`docs/TROUBLESHOOTING.md`).
+- `opentune-mcp doctor` (`OT_MODELS_MISSING`) no longer asks for the five model files in the `GAME` folder of the
+  official installation: the code of OpenTune 1.8.2 does not use them and later official versions do not ship them.
+  `fcpe.onnx` is still required.
+- Build and test setup: the unit project of the tests has a time limit of 60 seconds per test (the golden tests passed
+  the default 5 seconds on a loaded machine), and the build pins `minimatch` through `overrides`, which
+  clears the advisory GHSA-g3hv-75wg-m249 that `npm audit` reported for the lint toolchain (the version is under Security).
+- The `npm audit` check of the local gates and CI blocks an advisory of high severity or above in what ships (the
+  packages inlined into the bundle included), and any other advisory of low severity or above only when it is new
+  compared with the merge base of the target branch; the ones already there are reported. It now also audits
+  `scripts/mcpb-tool` and `scripts/claude-cli`, which have lockfiles of their own. Before, one advisory anywhere in the
+  development dependencies of the root failed every pull request into `dev`.
+- Dependency updates. In the published bundle: `@modelcontextprotocol/server` and `@modelcontextprotocol/core` 2.3.1 to
+  2.6.0; the tool list, the instructions and the results do not change. The SDK now requires `@opentelemetry/api` (1.9.1,
+  Apache-2.0), so the bundle and `THIRD-PARTY-NOTICES.md` contain it; the SDK option that uses it is off by default and
+  stays off. The SDK's own diagnostics go to the log of this server, on stderr, and the build rewrites direct
+  `console.debug` calls to `console.error`, because stdout carries MCP messages only (#169). Development only:
+  `@modelcontextprotocol/inspector` 2.11.0 to 2.20.0, `@types/node` 22.20.5 to 22.20.8, `vitest` and `@vitest/coverage-v8` 5.0.3 to 5.1.2, `eslint` 10.12.0
+  to 10.17.0, `typescript-eslint` 8.71.1 to 8.76.0, `globals` 17.13.0 to 17.15.0 and `prettier` 3.9.9 to 3.10.3.
+  Dependabot no longer proposes major versions of `typescript` (until `typescript-eslint` supports them) and of
+  `@types/node` (it stays at the lowest supported Node), and proposes `@modelcontextprotocol/server` in a pull request of
+  its own: its code is part of the published bundle, and an update can need changes here, which would keep the monthly
+  group from passing.
+- The shared review workflows moved to `v1.3.4`, which moved the PR-Agent image from 0.48.0 to 0.51.0; they are at
+  `v2.3.0` now (see below). The Claude Haiku PR-Agent now runs at effort `xhigh` (`reasoning_effort: xhigh` in
+  `pr-agent-claude.yml`; the older image rejected that value). The DeepSeek PR-Agent keeps the default effort. In the
+  new image the single `/review` run replaces the separate review and suggestion comments. `claude-review.yml` has no
+  change in `v1.3.4` and moves with the others because the workflow test requires one commit everywhere.
+- The permanent trunk `feature/v1` is gone. Each feature gets its own `feature/<name>` branch from `dev`, several can
+  exist side by side, and `feat/<slug>` branches start from their feature branch and go back to it by pull request. The
+  maintainer merges `feature/<name>` into `dev`; a direct pull request from `feat/*` into `dev` stays allowed.
+  `npm run gates` compares with `origin/dev` when no `--base` is given.
+- The description of an undo entry is the text of the undo menu of OpenTune and follows its language: clients must
+  not parse it (specification section 15.1, `edit.getHistory`, `undoable`).
+- An export that finds render work still pending, including blocks waiting for a delayed retry, drains it before it
+  starts; when that does not finish in time, it fails with the existing `NOT_READY` reason `export_wait_timeout`, which
+  is retryable (specification section 19 rules 6 and 7). That is a server of `1.0.0`; the merged upstream code has no wait
+  limit, never sends this reason, and fails at once with one of the new reasons `content_unavailable`, `render_unavailable` and
+  `stretch_failed`.
+- `audio.set` does not roll back the switch when the previous ASIO sample rate cannot be restored. The earlier text,
+  which called for `OpenFailed` and a rollback, is gone; `device_open_failed` stays for a device that really cannot be
+  opened.
+- The descriptions of `processing.backend`, `vocoderReady`, `vocoderReconfiguring`, `renderingPriority` and
+  `options.renderingPriority` say what the values mean and when they are read, and the sentence in `prefs.set` that
+  ended in "and never does" is rewritten.
+- `docs/COMPATIBILITY.md` names the specification `1.1.0` (not released; the last release is `1.0.0`) and lists the test build `synchain-test/v1.8.0-ctl.3`
+  (the same OpenTune and interface as `ctl.2`, with a macOS package added). It lists what differs on the two test
+  builds, which implement `rc.8`: the media folders, `track.add` (`NOT_PERSISTED`, the project not marked as changed),
+  `NOT_SAVED_IN_PROJECT` (which still lists `visibleTrackCount`; the save tools keep the phrase for it), the two new
+  warnings and the wait of an export for render blocks.
+- The number of visible tracks is project state, not view state: OpenTune 1.8.2 saves it in the project file and
+  restores it when the project is opened. Behaviour change with a build that implements `rc.9` (the test builds `ctl.2` and
+  `ctl.3` behave as before): `opentune_set_tracks` with the op `reveal` (`track.add`) now marks the project as changed, cannot be undone (undo reason `no_upstream_undo`, no revert recipe, warning
+  `IRREVERSIBLE`; the first sentence of the summary says it cannot be undone but does not call it destructive, because
+  showing a track destroys nothing) and is no longer described as "view state, not saved";
+  a client written against the earlier text that relied on the call leaving the project unchanged now sees unsaved
+  changes. `track.delete` is no way back: it deletes the clips on the track and one track per request. The warning
+  `NOT_SAVED_IN_PROJECT` lists only the undo history and the preferences, so with such a build the save tools do not say that
+  "which tracks are shown" is missing from the file. `project.open` restores the stored number, reports the tracks it showed
+  as `tracksRevealed`, and leaves the project without unsaved changes. The mock follows
+  (`docs/contract-changes/20261031-spec-rc9.md`).
+
+- Clip split and merge: the result decides. On a server that reports them as undoable (the merged upstream code) they get
+  an undo line and an undo id; on a test build they are still reported as not undoable first. A clip delete is always
+  rendered as irreversible, whatever `undo` says, and its undo id is never offered. By default the mock follows the merged
+  code in the undo of split and merge and in the accessibility member only; the rest of the merged behaviour (a failed
+  settings job that keeps its values, the wider editor-window list, a pitch shift that changes the revision, a delete
+  reported as undoable) is behind test hooks and off by default, and the new export reasons are not modelled (see
+  `docs/contract-changes/20261116-upstream-merged.md`).
+- `opentune_edit_arrangement` refuses `gain_db` above +12.04 dB (4 times the original level) before it sends anything,
+  with an error that names the limit; the merged code applies any value as given, a server of `1.0.0` clamped it.
+- A failed settings job (`vocoder_load_failed`, `vocoder_weight_rejected`, `backend_change_rejected`) no longer claims that
+  OpenTune took the changes back: the next step is to read the settings and `executed`, and the error carries what the job
+  committed (`committed_before_failure`). The retryability table has the new reasons; the entries of reasons that the merged
+  code no longer sends stay.
+- `opentune_get_settings` shows `accessibilityModeEnabled` when `prefs.get` reports it. `opentune_set_settings` does not set it.
+- README, `docs/COMPATIBILITY.md` (a row for upstream `standalone` at `86bf698`, not yet verified against a real build),
+  `docs/TROUBLESHOOTING.md` and its Chinese version, `docs/features.md` and its Chinese version, and the workflow skill
+  describe the new status and the two behaviours.
+- The Claude review runs on Opus 5.6: `claude-review.yml` passes `model: claude-opus-5-6` to the shared workflow instead of
+  relying on its default, and `review-dispatch.yml` uses the same model. The workflow is now named
+  `Claude PR Review (Opus 5.6)`; the check names are unchanged.
+- The shared review workflows are now pinned to `v2.3.0`. A review check that delivered no review turns red and says why;
+  before, a model that timed out or returned an empty answer left a green check and no comment. If there are no files to
+  review, the check stays green and the pull request gets a "Not reviewed" comment.
+
+### Security
+
+- `review-dispatch.yml` moves from `claude-code-action` `v1.0.253` to `v1.0.298` (security fixes, GHSA-3p87-cmgv-85j2).
+  The new version skips pull requests from forks unless `allow_fork_prs` is set, so the workflow sets it: a maintainer's
+  `/review` keeps working on them. The model and the prompt are unchanged.
+- The shared review workflows moved to `v2.2.0` (from `v1.3.4`; now `v2.3.0`, see Changed), which moved their
+  `claude-code-action` to `v1.0.298` as well. Each review gets an extra `route` check, skipped by default; the names of the existing checks do not change.
+  `review-dispatch.yml` copies the three tools the shared workflow now denies: `DesignSync`, `EnterWorktree` and
+  `ExitWorktree`.
+- `npm audit` reports no vulnerabilities again, for the root package and for the pinned MCPB tool in
+  `scripts/mcpb-tool`. None of the packages below is in the published file (the bundle holds only the two MCP SDK
+  packages, `@opentelemetry/api` and `zod`), and these updates do not change `THIRD-PARTY-NOTICES.md`.
+  - Root, development only: `vite` 8.3.4 to 8.4.4 (pinned exactly; GHSA-p4f5-76q4-ffq7, a development server that could
+    be reached over the network and run remote code). `minimatch` 10.2.6 to 11.0.25 (GHSA-cf2h-pxjq-68xw,
+    GHSA-c859-jr93-m5j4, GHSA-hqmv-qgp3-jx75, GHSA-3924-r96c-gp9w, and GHSA-p9q2-3w37-w9wr, GHSA-49wm-jrhm-7jr8,
+    GHSA-2mvf-44v5-7m6v, GHSA-69rp-mmxg-f33g and GHSA-x3pc-7mcg-p4r2, which `npm audit` listed for 11.0.10), with
+    `@isaacs/nonrecursive-glob-match` 1.1.14 and `brace-expansion` 5.1.6; it is pinned by a new `overrides` entry, which came in
+    when `eslint` and `typescript-eslint` still asked for `^10.2`, where no release has the fix. `cross-spawn` 7.0.6 to 7.1.2
+    (GHSA-ghv9-86vm-4v8m, GHSA-m6qr-m48x-3xhh, GHSA-w3gc-668g-rf8f), and `semver` 7.8.5 to 7.8.6 (GHSA-rfgr-cjwv-66j6)
+    are transitive and changed in the lockfile only; `ws` 8.22.0 (GHSA-37g9-w4hg-h9qr) is no longer installed. The new `vite`
+    brings `rolldown` 1.2.13 to 1.5.1 and an optional, Windows-only `napi-windows-process-start-time`; the new
+    `rolldown` adds an optional `@rolldown/binding-wasm32-wasi`, installed only on wasm32. Neither of the two has an
+    install script.
+  - `scripts/mcpb-tool`: `node-forge` 1.4.0 to 1.5.0, inside the range that `@anthropic-ai/mcpb` 2.1.2 (the latest
+    release) declares, for the 22 advisories that `npm audit` listed up to 1.4.3 and the 14 that it listed for 1.4.5. `zod` 3.25.76 to 4.6.7 through a new
+    `overrides` entry, scoped to `@anthropic-ai/mcpb`, for GHSA-mrhx-c7xc-m3w5: the tool declares `^3.25.67` and no 3.x
+    release has the fix. On the new `zod`, `mcpb validate` accepts the manifest of this repository and rejects a broken
+    one, and `mcpb info` reads the package.
+
 ## [0.2.0] - 2026-10-29
 
 The second public version of OpenTune MCP Server (by Synchain), and wave B of the control interface: editing the
@@ -575,5 +815,6 @@ zip for Claude Desktop.
 - Golden snapshots of `tools/list` and of the instructions, the generated [tool reference](docs/reference.md) and the
   `tools/list` size limits, checked by the tests and by `npm run gates`.
 
+[0.3.0]: https://github.com/synchain-oss/opentune-mcp-server/releases/tag/v0.3.0
 [0.2.0]: https://github.com/synchain-oss/opentune-mcp-server/releases/tag/v0.2.0
 [0.1.0]: https://github.com/synchain-oss/opentune-mcp-server/releases/tag/v0.1.0

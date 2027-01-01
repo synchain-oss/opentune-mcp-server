@@ -116,7 +116,7 @@ describe('which preconditions the exe target can make', () => {
       'redo',
     ],
   ] as const)('refuses %j with its reason', (given, expected) => {
-    expect(unsupportedReason(given as unknown as Record<string, unknown>)).toContain(expected);
+    expect(unsupportedReason(given)).toContain(expected);
   });
 });
 

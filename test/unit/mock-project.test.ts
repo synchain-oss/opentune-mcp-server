@@ -11,6 +11,8 @@ import path from 'node:path';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { ManualClock } from '../../mock/clock.js';
+import { IMPORT_ANALYSIS_MS } from '../../mock/import.js';
+import { OPEN_STEP_MS } from '../../mock/project.js';
 import { failTemporaryWrites } from '../support/fs-faults.js';
 import { Sessions, clip, need, type TestSession } from '../support/mock-client.js';
 
@@ -147,18 +149,24 @@ describe('a project job that fails on the file system', () => {
 
 describe('project.open', () => {
   it('replaces the project, makes its handles stale and clears the histories, and the revert recipe opens the old one', async () => {
-    const session = await sessions.open();
+    // The mock's clock moves only here, so the short analysis after the open cannot end before the test has seen it run.
+    const clock = new ManualClock();
+    const session = await sessions.open({ clock });
     const { mock, ok, fails } = session;
+    const finishedAfter = (ms: number, started: Record<string, unknown>) => {
+      clock.advance(ms);
+      return finished(session, started);
+    };
     const ids = mock.given({ files: [...FILES], clips: [clip()] });
-    await finished(session, await ok('project.saveAs', { path: ids.a }));
+    await finishedAfter(0, await ok('project.saveAs', { path: ids.a }));
     const original = shape(session);
 
     // A note edit leaves an undo entry, which opening another project takes away.
     await ok('content.setPitchShift', { contentId: ids['clip.contentId'], pitchShift: { semitones: 2, cents: 0 } });
-    await finished(session, await ok('project.save'));
+    await finishedAfter(0, await ok('project.save'));
     expect(field(await ok('edit.getHistory'), 'history', 'undoCount')).toBe(1);
 
-    const opened = await finished(session, await ok('project.open', { path: ids.b }));
+    const opened = await finishedAfter(OPEN_STEP_MS, await ok('project.open', { path: ids.b }));
     expect(opened).toMatchObject({
       path: ids.b,
       previous: { path: ids.a, dirty: false, discarded: false },
@@ -178,17 +186,19 @@ describe('project.open', () => {
     expect((await fails('content.getDetails', { contentId: ids['clip.contentId'] })).data).toMatchObject({
       reason: 'stale_handle',
     });
-    // The pitch analysis of the opened clip starts, and finishes shortly after.
+    // The pitch analysis of the opened clip runs from the open on, and is ready IMPORT_ANALYSIS_MS later, not before.
     const content = (field(await ok('project.get'), 'contents') as { contentId: string; f0State: string }[])[0];
     expect(content?.f0State).toBe('extracting');
-    await new Promise((resolve) => setTimeout(resolve, 100));
-    expect(field(await ok('content.getDetails', { contentId: content?.contentId }), 'analysis', 'f0State')).toBe(
-      'ready',
-    );
+    const f0State = async () =>
+      field(await ok('content.getDetails', { contentId: content?.contentId }), 'analysis', 'f0State');
+    clock.advance(IMPORT_ANALYSIS_MS - 1);
+    expect(await f0State()).toBe('extracting');
+    clock.advance(1);
+    expect(await f0State()).toBe('ready');
 
     // The recipe is a complete request: it opens the file the project had before, with its pitch shift.
     const recipe = field(opened, 'undo', 'revert') as { method: string; params: Record<string, unknown> };
-    await finished(session, await ok(recipe.method, recipe.params));
+    await finishedAfter(OPEN_STEP_MS, await ok(recipe.method, recipe.params));
     expect(shape(session)).toMatchObject({
       placements: original.placements,
       tracks: original.tracks,
@@ -196,6 +206,67 @@ describe('project.open', () => {
         expect.objectContaining({ pitchShift: { semitones: 2, cents: 0 }, notes: original.contents[0]?.notes }),
       ],
     });
+  });
+
+  it('restores the number of visible tracks that the project stores, and the open does not mark the project changed', async () => {
+    const session = await sessions.open();
+    const { mock, ok } = session;
+    const ids = mock.given({ files: [...FILES], visibleTrackCount: 5, clips: [clip({ trackId: 2 })] });
+    await finished(session, await ok('project.saveAs', { path: ids.a }));
+    // The project file holds the number of visible tracks (it is not among the names of NOT_SAVED_IN_PROJECT).
+    expect(JSON.parse(readFileSync(need(ids, 'a'), 'utf8'))).toMatchObject({ visibleTrackCount: 5 });
+
+    // A file without the number is an old one: the initial four tracks stand, and fewer tracks than before reveal none.
+    const old = await finished(session, await ok('project.open', { path: ids.b }));
+    expect(old).toMatchObject({
+      restored: { visibleTrackCount: 4 },
+      sideEffects: {},
+      dirty: { before: false, after: false },
+    });
+
+    // A file with the number: five tracks, one more than shown before, reported from the two numbers.
+    const opened = await finished(session, await ok('project.open', { path: ids.a }));
+    expect(opened).toMatchObject({
+      restored: { visibleTrackCount: 5 },
+      sideEffects: { tracksRevealed: { trackIds: [4], revert: null } },
+      warnings: [],
+      dirty: { before: false, after: false },
+    });
+    expect(field(await ok('project.get'), 'project')).toEqual({ path: ids.a, dirty: false });
+    expect(mock.snapshot().tracks.filter((t) => t.visible)).toHaveLength(5);
+
+    // An old file with a clip on a later track: the clip shows the tracks up to its own, as before the number was stored.
+    const legacy = path.join(path.dirname(need(ids, 'a')), 'legacy.otproj');
+    const stored = JSON.parse(readFileSync(need(ids, 'a'), 'utf8')) as {
+      visibleTrackCount?: number;
+      clips: { trackId: number }[];
+    };
+    delete stored.visibleTrackCount;
+    for (const stored_clip of stored.clips) stored_clip.trackId = 6;
+    writeFileSync(legacy, JSON.stringify(stored));
+    const inferred = await finished(session, await ok('project.open', { path: legacy }));
+    expect(inferred).toMatchObject({
+      restored: { visibleTrackCount: 7 },
+      sideEffects: { tracksRevealed: { trackIds: [5, 6], revert: null } },
+      dirty: { after: false },
+    });
+  });
+
+  it('refuses a project file whose number of visible tracks is not a track count', async () => {
+    const session = await sessions.open();
+    const { mock, ok } = session;
+    const ids = mock.given({ files: [...FILES], clips: [clip()] });
+    await finished(session, await ok('project.saveAs', { path: ids.a }));
+    const stored = JSON.parse(readFileSync(need(ids, 'a'), 'utf8')) as Record<string, unknown>;
+    for (const bad of [0, 99, 2.5, '4']) {
+      writeFileSync(need(ids, 'a'), JSON.stringify({ ...stored, visibleTrackCount: bad }));
+      const started = await ok('project.open', { path: ids.a, discardUnsaved: true });
+      const { job } = (await ok('job.get', { jobId: field(started, 'job', 'jobId'), waitMs: 5000 })) as {
+        job: { state: string; error: { data: Record<string, unknown> } };
+      };
+      expect(job.state).toBe('failed');
+      expect(job.error.data).toMatchObject({ kind: 'IO_ERROR', reason: 'read_failed' });
+    }
   });
 
   it('keeps the project when the file cannot be read, and does not discard changes unasked', async () => {
@@ -344,7 +415,7 @@ describe('project.saveCopy', () => {
       {
         code: 'NOT_SAVED_IN_PROJECT',
         subject: null,
-        data: { items: ['visibleTrackCount', 'undoHistory', 'preferences'] },
+        data: { items: ['undoHistory', 'preferences'] },
       },
     ]);
     // The project's file, its flag and the recent projects are as they were; the file of the project is untouched.

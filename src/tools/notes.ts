@@ -7,7 +7,7 @@
 // through unchanged. One result stays within OUTPUT_BUDGET characters: when a page would be larger,
 // the page size is reduced (never the notes cut), so next_cursor always continues exactly where
 // the page ends. With output_path the tool reads every page itself and writes all notes of the
-// range to one new JSON file (the whole song for the beat-grid skill) and returns a small summary;
+// range to one new JSON file (the whole song for the opentune-beat-grid skill) and returns a small summary;
 // the file is written only when the whole read saw one revision, and never replaces a file.
 
 import { z } from 'zod';
@@ -436,7 +436,7 @@ export const getNotesTool = defineTool({
     'clock and, for a placement, the timeline clock, detected and target MIDI pitch, offset in cents, retune speed ' +
     '(0 natural to 1 mechanical), vibrato and voiced / corrected flags. clock picks the clock of from and to; ' +
     'timeline needs a placement id. output_path saves all notes of the range to a new .json file (for the ' +
-    'beat-grid skill) and returns a summary. OpenTune is not changed.',
+    'opentune-beat-grid skill) and returns a summary. OpenTune is not changed.',
   inputSchema: z.strictObject({
     clip: z
       .string()

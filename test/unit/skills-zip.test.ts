@@ -33,7 +33,7 @@ describe('parseFrontmatter', () => {
     const fm = parseFrontmatter(
       [
         '---',
-        'name: tuning-workflow',
+        'name: opentune-tuning-workflow',
         "description: 'It''s for tuning'",
         'license: "MIT"',
         'compatibility: >',
@@ -51,7 +51,7 @@ describe('parseFrontmatter', () => {
     expect(fm.problems).toEqual([]);
     expect(fm.keys).toEqual(['name', 'description', 'license', 'compatibility', 'allowed-tools', 'metadata']);
     expect(Object.fromEntries(fm.values)).toEqual({
-      name: 'tuning-workflow',
+      name: 'opentune-tuning-workflow',
       description: "It's for tuning",
       license: 'MIT',
       compatibility: 'Works with the OpenTune MCP tools.',
@@ -125,10 +125,11 @@ describe('parseFrontmatter', () => {
 });
 
 describe('checkSkill', () => {
-  const check = (files: Files, name = 'tuning-workflow') => checkSkill({ name, files: asFiles(files) }).join('\n');
+  const check = (files: Files, name = 'opentune-tuning-workflow') =>
+    checkSkill({ name, files: asFiles(files) }).join('\n');
 
   it('accepts an instruction-only skill', () => {
-    expect(check(goodSkill('tuning-workflow'))).toBe('');
+    expect(check(goodSkill('opentune-tuning-workflow'))).toBe('');
   });
 
   it('accepts a name of exactly 64 and a description of exactly 200 characters', () => {
@@ -139,17 +140,21 @@ describe('checkSkill', () => {
   });
 
   it.each([
-    ['a field other platforms reject', skillMd('name: tuning-workflow', 'description: d', 'model: x'), '"model"'],
+    [
+      'a field other platforms reject',
+      skillMd('name: opentune-tuning-workflow', 'description: d', 'model: x'),
+      '"model"',
+    ],
     ['a name that is not the directory', skillMd('name: tuning', 'description: d'), 'differs from the directory'],
     ['no name', skillMd('description: d'), 'has no name'],
     ['an uppercase name', skillMd('name: Tuning-Workflow', 'description: d'), 'lowercase'],
-    ['no description', skillMd('name: tuning-workflow'), 'has no description'],
+    ['no description', skillMd('name: opentune-tuning-workflow'), 'has no description'],
     [
       'a description of 201 characters',
-      skillMd('name: tuning-workflow', `description: ${'d'.repeat(MAX_DESCRIPTION + 1)}`),
+      skillMd('name: opentune-tuning-workflow', `description: ${'d'.repeat(MAX_DESCRIPTION + 1)}`),
       'more than 200',
     ],
-    ['an XML tag', skillMd('name: tuning-workflow', 'description: Use <b>this</b>'), 'XML tag'],
+    ['an XML tag', skillMd('name: opentune-tuning-workflow', 'description: Use <b>this</b>'), 'XML tag'],
   ])('rejects %s', (_label, md, message) => {
     expect(check({ 'SKILL.md': md })).toContain(message);
   });
@@ -169,7 +174,7 @@ describe('checkSkill', () => {
     ['binary content behind a text extension', 'notes.md', Buffer.from([0x23, 0, 0x41]), 'binary content'],
     ['a script behind a text extension', 'run.txt', '#!/bin/sh\necho\n', 'a script'],
   ])('rejects %s', (_label, rel, data, message) => {
-    expect(check({ ...goodSkill('tuning-workflow'), [rel]: data })).toContain(message);
+    expect(check({ ...goodSkill('opentune-tuning-workflow'), [rel]: data })).toContain(message);
   });
 
   it('requires SKILL.md', () => {
@@ -186,13 +191,13 @@ describe('the skills zip', () => {
   const both = () => Object.fromEntries(UPLOAD_SKILLS.map((name) => [name, goodSkill(name)]));
 
   it('takes exactly the fixed list', () => {
-    expect(UPLOAD_SKILLS).toEqual(['tuning-workflow', 'check-results']);
+    expect(UPLOAD_SKILLS).toEqual(['opentune-tuning-workflow', 'opentune-check-results']);
   });
 
   it('holds one upload-ready zip per skill, with the skill folder at its top, the same bytes every time', async () => {
     tree = await pluginTree({
       version: '2.0.0',
-      skills: { ...both(), 'lyrics-timeline': goodSkill('lyrics-timeline') },
+      skills: { ...both(), 'opentune-lyrics-timeline': goodSkill('opentune-lyrics-timeline') },
     });
     const a = await buildSkillsZip(tree.root);
     await new Promise((resolve) => setTimeout(resolve, 20));
@@ -200,10 +205,13 @@ describe('the skills zip', () => {
     expect(b.bytes.equals(a.bytes)).toBe(true);
     expect(a.name).toBe('opentune-skills-2.0.0.zip');
     const outer = readZip(a.bytes);
-    expect(outer.map((e) => e.name)).toEqual(['check-results.zip', 'tuning-workflow.zip']);
-    const inner = readZip(outer.find((e) => e.name === 'tuning-workflow.zip')?.data ?? Buffer.alloc(0));
-    expect(inner.map((e) => e.name)).toEqual(['tuning-workflow/SKILL.md', 'tuning-workflow/reference/notes.md']);
-    expect(a.skills.map((s) => s.name)).toEqual(['tuning-workflow.zip', 'check-results.zip']);
+    expect(outer.map((e) => e.name)).toEqual(['opentune-check-results.zip', 'opentune-tuning-workflow.zip']);
+    const inner = readZip(outer.find((e) => e.name === 'opentune-tuning-workflow.zip')?.data ?? Buffer.alloc(0));
+    expect(inner.map((e) => e.name)).toEqual([
+      'opentune-tuning-workflow/SKILL.md',
+      'opentune-tuning-workflow/reference/notes.md',
+    ]);
+    expect(a.skills.map((s) => s.name)).toEqual(['opentune-tuning-workflow.zip', 'opentune-check-results.zip']);
   });
 
   it('writes the zip and its sha256 file', async () => {
@@ -217,12 +225,17 @@ describe('the skills zip', () => {
   });
 
   it('names a missing skill clearly, and lists every problem of the others', async () => {
-    tree = await pluginTree({ skills: { 'tuning-workflow': goodSkill('tuning-workflow') } });
-    expect(await presentSkills(tree.root)).toEqual(['tuning-workflow']);
+    tree = await pluginTree({ skills: { 'opentune-tuning-workflow': goodSkill('opentune-tuning-workflow') } });
+    expect(await presentSkills(tree.root)).toEqual(['opentune-tuning-workflow']);
     await expect(buildSkillsZip(tree.root)).rejects.toThrow(SkillMissing);
-    await expect(buildSkillsZip(tree.root)).rejects.toThrow('missing: plugins/opentune/skills/check-results/;');
-    await tree.write('plugins/opentune/skills/check-results/SKILL.md', skillMd('name: check-results'));
-    await tree.write('plugins/opentune/skills/check-results/tool.py', 'x');
+    await expect(buildSkillsZip(tree.root)).rejects.toThrow(
+      'missing: plugins/opentune/skills/opentune-check-results/;',
+    );
+    await tree.write(
+      'plugins/opentune/skills/opentune-check-results/SKILL.md',
+      skillMd('name: opentune-check-results'),
+    );
+    await tree.write('plugins/opentune/skills/opentune-check-results/tool.py', 'x');
     await expect(buildSkillsZip(tree.root)).rejects.toThrow(/tool\.py: only Markdown[\s\S]*has no description/);
   });
 
@@ -231,7 +244,7 @@ describe('the skills zip', () => {
     try {
       await fs.symlink(
         path.join(tree.root, 'LICENSE'),
-        path.join(tree.root, 'plugins/opentune/skills/check-results/linked.md'),
+        path.join(tree.root, 'plugins/opentune/skills/opentune-check-results/linked.md'),
       );
     } catch {
       ctx.skip(); // creating links needs a privilege on Windows

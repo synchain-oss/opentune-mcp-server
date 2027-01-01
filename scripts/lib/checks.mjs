@@ -572,10 +572,11 @@ export function commitCheckScope({
     // its history: no pull request gated those commits. An ordinary fast-forward push to a
     // feature/* trunk comes from a merged pull request or from merging dev back into the trunk,
     // and dev legitimately carries Dependabot and contributors' squash commits, so it keeps the
-    // relaxed rules. This relies on the premise that feature/** only receives commits through
-    // merged pull requests and never through direct pushes; the repository ruleset that blocks
-    // direct pushes to feature/** is what guarantees it. The maintainer's pre-push hook is only
-    // an aid and is not part of this repository. Known boundary: a new feature/* branch is
+    // relaxed rules. This relies on the convention that feature/** only receives commits through
+    // merged pull requests and never through direct pushes (CLAUDE.md section 1). No ruleset or
+    // branch protection enforces it, so a direct fast-forward push also gets the relaxed rules;
+    // the pull request into dev then checks its commits strictly. The maintainer's pre-push hook
+    // is only an aid and is not part of this repository. Known boundary: a new feature/* branch is
     // compared with origin/<default branch>, so commits that another feature trunk has not yet
     // merged into dev (for example a contributor's squash commit) are included.
     const feature = typeof refName === 'string' && refName.startsWith('feature/');
@@ -895,7 +896,7 @@ export function checkNoNewAudio(added) {
  * a merge would keep). Each comes with the first bytes of the blob from every commit that added it.
  * A path whose blob at HEAD is the added one is left to the working-tree scan. Known limit: `git
  * log` without -m does not list files that a merge commit itself brings in.
- * @param {string} range e.g. "origin/feature/v1..HEAD"
+ * @param {string} range e.g. "origin/dev..HEAD"
  * @param {{ git: (args: string[]) => string, headPaths: Iterable<string>,
  *   blobHead: (spec: string, bytes: number) => Promise<Uint8Array> }} io
  *   git runs in the repository and returns stdout; blobHead reads the first bytes of `spec`

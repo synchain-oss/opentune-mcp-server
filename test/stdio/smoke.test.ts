@@ -10,6 +10,7 @@ import { fileURLToPath } from 'node:url';
 
 import { describe, expect, it } from 'vitest';
 
+import { findStdoutConsoleCalls } from '../../scripts/lib/checks.mjs';
 import { LineClient, isJsonRpcMessage } from '../support/jsonrpc-lines.js';
 
 // SMOKE_BUNDLE points the same tests at another copy of the bundle: CI's package job installs the
@@ -67,6 +68,11 @@ function expectOnlyJsonRpc(client: LineClient): void {
 }
 
 describe('built bundle over stdio', () => {
+  it('reaches no console method that writes to stdout, the bundled dependencies included', () => {
+    // The SDK's fallback logger calls console.debug; scripts/build.mjs turns that into console.error.
+    expect(findStdoutConsoleCalls(readFileSync(BUNDLE, 'utf8'))).toEqual([]);
+  });
+
   it('answers initialize and tools/list with JSON-RPC only on stdout, then exits when stdin closes', async () => {
     const run = startBundle();
     const client = new LineClient((line) => run.child.stdin.write(line), run.child.stdout);

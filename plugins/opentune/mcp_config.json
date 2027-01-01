@@ -1,0 +1,9 @@
+{
+  "mcpServers": {
+    "opentune": {
+      "command": "npx",
+      "args": ["-y", "@synchain/opentune-mcp"],
+      "timeoutSeconds": 600
+    }
+  }
+}
