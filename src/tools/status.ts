@@ -29,7 +29,7 @@ import {
   type InstancePairing,
 } from '../compat/pairing.js';
 import type { DiscoveryEntry } from '../discovery/file.js';
-import { troubleshootingUrl } from '../errors/next-step.js';
+import { START_WITH_CONTROL_API, troubleshootingUrl } from '../errors/next-step.js';
 import { OtcpError, type NextStep } from '../errors/tool-error.js';
 import { checkLaunchConfig, isWsl, readOsRelease } from '../launch/config.js';
 import { launchDir, liveRecords } from '../launch/records.js';
@@ -61,7 +61,7 @@ const PROTOCOL_MAJOR = 1;
 const RETRY: NextStep = { actor: 'agent', tool: 'opentune_get_status', message: '' };
 const later = (message: string): NextStep => ({ ...RETRY, message });
 const user = (message: string): NextStep => ({ actor: 'user', message });
-const RESTART = 'Ask the user to restart OpenTune with the control API, then check the status again.';
+const RESTART = `Ask the user to restart OpenTune with ${START_WITH_CONTROL_API}, then check the status again.`;
 
 /** Summary sentence and default next step of each state. */
 export const STATUS_TEXT: Readonly<Record<StatusState, { readonly summary: string; readonly step: NextStep }>> = {
@@ -85,8 +85,8 @@ export const STATUS_TEXT: Readonly<Record<StatusState, { readonly summary: strin
     summary: 'OpenTune is running without the control API.',
     step: user(
       'Ask the user to save their work and quit OpenTune, then start it again with opentune_launch (or the user ' +
-        'opens OpenTune-AI.cmd, on macOS OpenTune-AI.command, in the folder of the test build; the OpenTune executable ' +
-        'opened directly has no control API). Never close OpenTune yourself.',
+        `starts it with ${START_WITH_CONTROL_API}; the OpenTune executable opened directly has no control API). Never close ` +
+        'OpenTune yourself.',
     ),
   },
   NOT_RUNNING: {
@@ -108,8 +108,7 @@ export const STATUS_TEXT: Readonly<Record<StatusState, { readonly summary: strin
     summary: 'No OpenTune build with the control API is configured for this server.',
     step: user(
       'Ask the user to set OPENTUNE_MCP_OPENTUNE_PATH to the absolute path of an OpenTune executable with the control ' +
-        'API ("opentune-mcp doctor" checks the setup), or to start such a build with OpenTune-AI.cmd (macOS: ' +
-        'OpenTune-AI.command) in its folder.',
+        `API ("opentune-mcp doctor" checks the setup), or to start such a build with ${START_WITH_CONTROL_API}.`,
     ),
   },
   WSL_UNSUPPORTED_RUNTIME: {

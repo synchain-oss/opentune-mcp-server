@@ -49,8 +49,9 @@ An OpenTune process started less than 30 seconds ago and has not published its c
 OpenTune runs, but without the control API: it was started without `--control-api` (or `OPENTUNE_CONTROL_API=1`), or
 the build has no control API. A process that `opentune_launch` started and that has not announced its control API
 within 30 seconds counts here too. Save your work, quit OpenTune, and start it again with `opentune_launch` (or
-open `OpenTune-AI.cmd` in the folder of the test build yourself; `OpenTune.exe` opened directly has no control API). `opentune_launch` starts nothing while such a process runs, and this server
-never closes OpenTune.
+open `OpenTune-AI.cmd` in the folder of the test build yourself; `OpenTune.exe` opened directly has no control API).
+A build that you made from source with the control API switched on has no such file: start it with the option
+`--control-api`. `opentune_launch` starts nothing while such a process runs, and this server never closes OpenTune.
 
 The server finds such a process by its name: `OpenTune.exe` on Windows, `OpenTune` on macOS (the executable inside the
 app bundle, which the official app and the test build share). So on macOS the official OpenTune.app counts, and so does
@@ -61,7 +62,8 @@ it and start the test build with `OpenTune-AI.command`, or with `opentune_launch
 
 The configured OpenTune build has the control API, but it is not running. `opentune_launch` starts it (see
 [Starting OpenTune](#starting-opentune)); you can also start it yourself with
-`OpenTune-AI.cmd` (macOS: `OpenTune-AI.command`) in the folder of the test build, which passes `--control-api`.
+`OpenTune-AI.cmd` (macOS: `OpenTune-AI.command`) in the folder of the test build, which passes `--control-api`. Give a
+build that you made from source that option yourself.
 
 With `reason` `launch_exited`, the OpenTune that `opentune_launch` started exited before its control API became
 available. Start it by hand to see what happens, and run `opentune-mcp doctor`. On macOS, a test build that Gatekeeper
@@ -270,7 +272,8 @@ server does not switch to another instance; ask the user.
 ### Error INSTANCE_UNVERIFIED
 
 The process listening at the announced port did not prove to be the instance of the discovery file (server proof,
-instance id or process id differ). The server sends it nothing further. Restart OpenTune.
+instance id or process id differ). The server sends it nothing further. Save your work, quit OpenTune and start it again
+with the control API on; which file to open is in [Status RUNNING_WITHOUT_API](#status-running_without_api).
 
 ### Error CONNECTION_LOST
 

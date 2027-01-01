@@ -26,6 +26,14 @@ export function compatibilityUrl(anchor: string): string {
 const STATUS: NextStep = { actor: 'agent', tool: 'opentune_get_status', message: '' };
 const agent = (message: string): NextStep => ({ actor: 'agent', message });
 const user = (message: string): NextStep => ({ actor: 'user', message });
+
+/**
+ * How the user starts OpenTune with the control API ("start it with ..."). The test build brings a file for it; a build
+ * from source does not. An official release has neither the file nor the control API, so the text must not fit it.
+ */
+export const START_WITH_CONTROL_API =
+  'OpenTune-AI.cmd (macOS: OpenTune-AI.command) in the folder of the test build, or, for a build made from source with ' +
+  'the control API switched on, with the option --control-api';
 const status = (message: string): NextStep => ({ ...STATUS, message });
 
 interface KindEntry {
@@ -78,7 +86,8 @@ const KINDS: Readonly<Record<string, KindEntry>> = {
   INSTANCE_UNVERIFIED: k(
     false,
     user(
-      'The process at the discovered port is not the OpenTune instance that announced it. Ask the user to restart OpenTune.',
+      'The process at the discovered port is not the OpenTune instance that announced it. Ask the user to restart ' +
+        `OpenTune with ${START_WITH_CONTROL_API}.`,
     ),
   ),
   CONNECTION_LOST: k(

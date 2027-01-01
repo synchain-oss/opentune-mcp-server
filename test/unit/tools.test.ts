@@ -9,6 +9,7 @@ import { z } from 'zod';
 
 import { startMock, type GivenJob, type OtcpMock } from '../../mock/server.js';
 import type { DiscoveryEntry } from '../../src/discovery/file.js';
+import { kindStep } from '../../src/errors/next-step.js';
 import { OtcpError, type ErrorData } from '../../src/errors/tool-error.js';
 import { OtcpSession } from '../../src/otcp/client.js';
 import { TOOLS } from '../../src/tools/index.js';
@@ -175,10 +176,21 @@ describe('opentune_get_status', () => {
   });
 
   it('names the file that starts OpenTune with the control API when the user has to start it', () => {
-    for (const state of ['RUNNING_WITHOUT_API', 'NOT_INSTALLED'] as const) {
-      const { message } = STATUS_TEXT[state].step;
-      expect(message, state).toContain('OpenTune-AI.cmd');
-      expect(message, state).toContain('OpenTune-AI.command');
+    const steps = {
+      RUNNING_WITHOUT_API: STATUS_TEXT.RUNNING_WITHOUT_API.step,
+      NOT_INSTALLED: STATUS_TEXT.NOT_INSTALLED.step,
+      instance_unverified: STATUS_REASON_STEPS['NOT_READY/instance_unverified'],
+      auth_failed: STATUS_REASON_STEPS['NOT_READY/auth_failed'],
+      INSTANCE_UNVERIFIED: kindStep('INSTANCE_UNVERIFIED', null).nextStep,
+    };
+    for (const [name, step] of Object.entries(steps)) {
+      const message = step?.message;
+      expect(message, name).toContain('OpenTune-AI.cmd');
+      expect(message, name).toContain('OpenTune-AI.command');
+      // A build made from source has no such file. An official release has no control API, so the option is not for it.
+      expect(message, name).toContain(
+        'made from source with the control API switched on, with the option --control-api',
+      );
     }
   });
 

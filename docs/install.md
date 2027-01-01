@@ -134,9 +134,8 @@ China uses `~/.workbuddy`, so replace the folder name below.
    the old one first when you update.
 
 **With a plugin page** one step does both: choose + there, enter the marketplace address `synchain-oss/opentune-mcp-server`, and
-install `opentune`. The entry there names one fixed release. While that is 0.2.0, whose skills are for Claude Code only, use
-the two steps above instead. The agent cannot start OpenTune with this package, so start it yourself. WorkBuddy decides by account who sees that page, and the account of the test did not. The package itself was
-installed with the program WorkBuddy uses for it, not through the page.
+install `opentune`. The entry there names one fixed release, which can be older than the latest one for a short time. The agent cannot start OpenTune with this package, so start it yourself. WorkBuddy decides by account who sees that page. Installing through the page has not been tested; the
+package was installed with the program that WorkBuddy uses for it.
 
 ## macOS (Apple silicon)
 
