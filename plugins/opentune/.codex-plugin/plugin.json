@@ -1,0 +1,29 @@
+{
+  "name": "opentune",
+  "version": "0.2.0",
+  "description": "Operates OpenTune Standalone, an editor for the pitch and timing of recorded vocals, through MCP tools that report every result in a clear, structured form, with skills for the editing workflow.",
+  "author": {
+    "name": "Synchain",
+    "email": "contact@synchain.ca",
+    "url": "https://www.synchain.ca"
+  },
+  "homepage": "https://github.com/synchain-oss/opentune-mcp-server#readme",
+  "repository": "https://github.com/synchain-oss/opentune-mcp-server",
+  "license": "MIT",
+  "keywords": ["opentune", "vocal", "pitch-correction", "audio", "mcp"],
+  "skills": "./skills/",
+  "mcpServers": "./.codex-plugin/mcp.json",
+  "interface": {
+    "displayName": "OpenTune MCP Server (by Synchain)",
+    "shortDescription": "Edit the pitch and timing of recorded vocals in OpenTune",
+    "longDescription": "Tunes recorded vocals in OpenTune Standalone and reports every result in a clear form. The skills guide tuning, checking a result, lining a vocal up with the beat, and finding notes by lyrics. Run this once in a terminal, so that Codex sees what the skills are for and not only their names: codex features disable omit_skill_descriptions. Otherwise name the skill in your request.",
+    "developerName": "Synchain",
+    "category": "Creativity",
+    "websiteURL": "https://www.synchain.ca",
+    "defaultPrompt": [
+      "Use the opentune-tuning-workflow skill to tune the vocal on track 1. Keep it natural.",
+      "Use the opentune-beat-grid skill: what is the tempo, and is the vocal on the beat?",
+      "Use the opentune-lyrics-timeline skill to raise one word of the lyrics by two semitones."
+    ]
+  }
+}

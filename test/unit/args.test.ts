@@ -56,8 +56,14 @@ describe('parseArgs', () => {
 
   it.each([
     [['doctor', '--client'], '--client needs a value'],
-    [['doctor', '--client', 'vscode'], 'unknown client "vscode"; use one of claude-code, claude-desktop, cursor'],
-    [['doctor', '--client='], 'unknown client ""; use one of claude-code, claude-desktop, cursor'],
+    [
+      ['doctor', '--client', 'vscode'],
+      'unknown client "vscode"; use one of claude-code, claude-desktop, cursor, codex, agy, dsh, workbuddy',
+    ],
+    [
+      ['doctor', '--client='],
+      'unknown client ""; use one of claude-code, claude-desktop, cursor, codex, agy, dsh, workbuddy',
+    ],
     [['doctor', '--client', 'cursor', '--json'], '--json does not apply with --client'],
     [['doctor', '--full-paths'], '--full-paths only applies with --client'],
   ])('rejects %j', (argv, message) => {

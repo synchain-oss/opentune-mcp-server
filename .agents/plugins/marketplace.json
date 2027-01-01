@@ -1,0 +1,22 @@
+{
+  "name": "synchain-opentune",
+  "interface": {
+    "displayName": "OpenTune MCP Server (by Synchain)"
+  },
+  "plugins": [
+    {
+      "name": "opentune",
+      "source": {
+        "source": "git-subdir",
+        "url": "https://github.com/synchain-oss/opentune-mcp-server.git",
+        "path": "plugins/opentune",
+        "ref": "prod"
+      },
+      "policy": {
+        "installation": "AVAILABLE",
+        "authentication": "ON_INSTALL"
+      },
+      "category": "Creativity"
+    }
+  ]
+}

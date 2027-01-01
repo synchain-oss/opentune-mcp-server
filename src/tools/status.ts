@@ -19,7 +19,15 @@
 
 import { z } from 'zod';
 
-import { forInstance, identityOf, pairingFor, pairingWarning, type InstancePairing } from '../compat/pairing.js';
+import {
+  currentRecord,
+  forInstance,
+  identityOf,
+  pairingFor,
+  pairingWarning,
+  platformName,
+  type InstancePairing,
+} from '../compat/pairing.js';
 import type { DiscoveryEntry } from '../discovery/file.js';
 import { troubleshootingUrl } from '../errors/next-step.js';
 import { OtcpError, type NextStep } from '../errors/tool-error.js';
@@ -220,7 +228,7 @@ async function instanceStatus(ctx: ToolContext, entry: DiscoveryEntry): Promise<
   // What the discovery file says about the build and whether that is one this server version was checked with. Until
   // session.hello confirms the instance the pairing is marked as not verified; only a READY instance gets a warning.
   const identity = identityOf(entry);
-  const pairing = pairingFor(identity);
+  const pairing = pairingFor(identity, currentRecord(), platformName(ctx.platform));
   const base = { ...instanceSummary(entry), build: identity, pairing: forInstance(pairing, false) };
   if (!entry.protocolMajors.includes(PROTOCOL_MAJOR)) {
     return { ...base, state: 'PROTOCOL_MISMATCH', reason: 'major_not_served', protocolMajors: entry.protocolMajors };

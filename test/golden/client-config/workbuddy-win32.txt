@@ -1,0 +1,38 @@
+WorkBuddy: first the server, then the skills. The folder below is that of WorkBuddy AI, the international edition; the
+edition for China uses ~/.workbuddy instead of ~/.workbuddy-ai.
+
+1. Open the connectors page, go to the custom connectors and choose Add MCP. It edits ~/.workbuddy-ai/mcp.json. Put
+this in, or only the opentune entry when mcpServers has others already, save, and press Trust at opentune:
+
+{
+  "mcpServers": {
+    "opentune": {
+      "command": "cmd",
+      "args": [
+        "/c",
+        "npx",
+        "-y",
+        "@synchain/opentune-mcp"
+      ],
+      "env": {
+        "OPENTUNE_MCP_OPENTUNE_PATH": "~\\Apps\\OpenTune\\OpenTune.exe"
+      }
+    }
+  }
+}
+
+If opentune does not show, quit WorkBuddy completely and start it again.
+
+2. Download opentune-plugin.zip from the latest release and unpack it. Copy the four folders in its skills folder into
+~/.workbuddy-ai/skills, or upload them one by one on the skills page:
+
+  https://github.com/synchain-oss/opentune-mcp-server/releases/latest
+
+If your WorkBuddy has a plugin page (it depends on the account), one step does both: choose + there, enter the
+marketplace address synchain-oss/opentune-mcp-server, and install opentune. Then start OpenTune yourself before
+you ask for something.
+
+Paths are shown with ~ for your home directory, but neither a JSON configuration file nor every shell expands
+~, so write the full path there, or run this command again with --full-paths.
+
+Nothing was written; this command only prints.

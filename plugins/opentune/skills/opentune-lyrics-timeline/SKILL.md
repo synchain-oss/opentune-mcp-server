@@ -1,6 +1,6 @@
 ---
-name: lyrics-timeline
-description: Time-stamp every sung character or word of one or more vocal WAV tracks (Chinese, English, Japanese, Korean and more), so OpenTune notes can be found by lyric. Runs locally.
+name: opentune-lyrics-timeline
+description: Use when the user points at sung words or lyric lines in OpenTune. Time-stamps every sung character or word of vocal WAV files (Chinese, English, Japanese, Korean and more). Runs locally.
 license: MIT
 compatibility: Local only (not for claude.ai skills upload). Needs Python 3.10+, about 4.7 GB (CPU) or 10 GB (NVIDIA GPU, recommended when there is one) of one-time downloads, Windows or macOS on Apple silicon.
 metadata:
@@ -23,18 +23,31 @@ like any other file content, so they enter the conversation with the model provi
 ## When to use it
 
 Use it when the user points at lyrics instead of times: "raise the 深 in the first chorus line by
-two semitones", "fix the breath before the second verse", "which note is the word 'love'?", "who
-sings the bridge?". Do not use it for pitch questions that already have times or note numbers.
+two semitones", "which note is the word 'love'?", "who sings the bridge?". Not for requests that already have times.
+**Never count notes to find a word** (one syllable can have several notes): without a timeline, ask for a time range.
+
+## How to run the scripts
+
+Every command is `PYTHON "SKILL_DIR/scripts/<script>.py" ...`, the same in PowerShell, cmd, bash and zsh. Replace
+these names before you run a command. They are not variables that a shell knows:
+
+- `PYTHON`: `python` on Windows (`py -3` when that is not found), `python3` on macOS. Any Python 3.10 to 3.14 will do:
+  `lyrics_timeline.py` switches to the installed environment by itself. When the plan says that this Python version is not supported, try another one before you stop: on Windows `py -0` lists them, then use for example `py -3.12`; on macOS try `python3.12`.
+- `SKILL_DIR`: the folder that contains this `SKILL.md`, as an absolute path.
+- `WORK_DIR`: the absolute path of a folder where you may write temporary files: the workspace, or the temp folder.
+
+Write paths with `/`, on Windows too. The environment and the models have one data folder in the user's home folder,
+the same in every client, so no command names it; the plan below prints it. Never make up a folder. Only when the user
+asks for another one, add `--home "<folder>"` to every command (or set `OPENTUNE_LYRICS_HOME`): short, ASCII only. If a
+sandbox blocks a command (network, data folder), ask the user to allow it; do not install into another folder instead.
 
 ## Before the first run: ask for consent (required)
 
 The first run downloads the speech models and a Python environment. Tell the user the size and
 wait for a yes, asked once (a request to time the lyrics is not a yes to the download). If they do not answer or say no, do not ask again. Never start the download on your own.
 
-1. Run the plan (changes nothing, prints sizes and folders). Claude Code's Bash tool is Git Bash on
-   Windows, so use forward slashes there:
-   - Windows (Git Bash): `py -3 "${CLAUDE_SKILL_DIR}/scripts/setup.py" --plan`
-   - macOS: `python3 "${CLAUDE_SKILL_DIR}/scripts/setup.py" --plan`
+1. Run the plan (changes nothing, prints sizes and folders): `PYTHON "SKILL_DIR/scripts/setup.py" --plan`
+   If it says **Installed: yes**, skip the rest of this section and go on to "Run".
 2. If the plan shows **NOT SUPPORTED HERE**, stop: tell the user why, do not ask for consent
    (`--yes` refuses anyway). Else tell the user the total download (models, PyTorch, packages, 80 MB
    of Japanese dictionary), where the files go and that nothing outside that folder is touched:
@@ -55,33 +68,23 @@ wait for a yes, asked once (a request to time the lyrics is not a yes to the dow
    `NOTICE`). Running `--yes` again on an existing install adds packages that a newer version of
    this skill needs (a warning about missing Japanese readings means exactly that) and switches
    PyTorch to the planned build (CUDA after a driver update).
-
-Where the files go: `${CLAUDE_PLUGIN_DATA}` when the skill runs as part of the plugin. When that
-variable is not set (the skill was copied on its own), use `OPENTUNE_LYRICS_HOME`: ask the user for
-a short folder with ASCII characters only (for example `C:/OpenTuneLyrics`) and set it for every
-command; the setup step and the runs must use the same one. If neither is set and the user gives no
-folder, stop and say: "Neither CLAUDE_PLUGIN_DATA nor OPENTUNE_LYRICS_HOME is set, so there is no
-place for the models. Choose a folder and I will continue." Do not install anything else (no uv, no
-system packages, no PATH or registry changes). When `${CLAUDE_SKILL_DIR}` is not set either, use the
-folder that contains this file.
+   Do not install anything else (no uv, no system packages, no PATH or registry changes).
 
 ## Run
 
-Get the lyrics from the user (a text or `.lrc` file, or pasted text). Section tags such as
-`[Verse 1]`, `[Chorus]`, `[副歌]`, `(Bridge)`, `x2` / `×2` repeats and `(backing vocal)` lines are
-understood. A tag on its own line repeats the earlier block of that label (`[Chorus x2]` twice).
+Get the lyrics from the user (a text or `.lrc` file; save pasted text as UTF-8 in `WORK_DIR/lyrics.txt` with your
+file-writing tool, not with a shell command). Section tags such as
+`[Verse 1]`, `[Chorus]`, `[副歌]`, `(Bridge)`, `x2` / `×2` repeats and `(backing vocal)` lines are understood. A tag on its own line repeats the earlier block of that label (`[Chorus x2]` twice).
 A numbered tag with no text of its own, such as `[Verse 2]`, copies another block of that label and
 adds a warning that the text was assumed: ask the user for the real words. Lyrics are optional but
 make the result far more reliable.
 
-- Windows (Git Bash, which is what Claude Code's Bash tool runs; use `"$TEMP/..."`, not `%TEMP%`):
-  `"${CLAUDE_PLUGIN_DATA}/venv/Scripts/python.exe" -I "${CLAUDE_SKILL_DIR}/scripts/lyrics_timeline.py" "C:/Music/vocal.wav" --lyrics-file "C:/Music/lyrics.txt" --out "$TEMP/timeline.json"`
-- macOS:
-  `"${CLAUDE_PLUGIN_DATA}/venv/bin/python" -I "${CLAUDE_SKILL_DIR}/scripts/lyrics_timeline.py" ~/Music/vocal.wav --lyrics-file ~/Music/lyrics.txt --out /tmp/timeline.json`
+`PYTHON "SKILL_DIR/scripts/lyrics_timeline.py" "C:/Music/vocal.wav" --lyrics-file "C:/Music/lyrics.txt" --out "WORK_DIR/timeline.json"`
 
+`--out` replaces an existing file: use a name that is not taken. The run takes minutes, longer than some clients let a
+command run: give it a long time limit, and do not start it twice.
 Options: `--lyrics-file PATH` (a text or `.lrc` file; a path that cannot be read is an error, it is
-never taken as lyrics) or `--lyrics-text "..."` (the words themselves); `--language` (below);
-`--notes FILE [FILE ...]` (below); `--track-label FILE=NAME` (below); `--snap-window 0.09`
+never taken as lyrics); `--language` (below); `--notes FILE [FILE ...]` (below); `--track-label FILE=NAME` (below); `--snap-window 0.09`
 (seconds); `--model-size auto|0.6B|1.7B`. Expect roughly 1 to 8 minutes per 5 minutes of vocal on a
 CPU, much less on an NVIDIA GPU. Use the vocal-only stems. Do not ask whether the tracks start together: the run measures any offset and warns about it.
 
@@ -109,7 +112,7 @@ more evidence before it counts as sung on a labelled track.
 ### Several tracks of one song
 
 Pass every track file the user named, in any order (ask for a missing one; do not search the folder), and name them with `--track-label` to match the marks:
-`... lyrics_timeline.py "C:/Music/lead-a.wav" "C:/Music/lead-b.wav" "C:/Music/harmony.wav" --lyrics-file "C:/Music/lyrics.txt" --track-label lead-a.wav=A --track-label lead-b.wav=B --out "$TEMP/timeline.json"`
+`... lyrics_timeline.py "C:/Music/lead-a.wav" "C:/Music/lead-b.wav" "C:/Music/harmony.wav" --lyrics-file "C:/Music/lyrics.txt" --track-label lead-a.wav=A --track-label lead-b.wav=B --out "WORK_DIR/timeline.json"`
 (`FILE` as given or just the file name). The models load once. The files should share one timeline
 (stems exported from the same start): a track that sings only a repeated chorus is placed using the
 times of the other tracks. `--notes` works with one file only: to snap one track, run it again on
@@ -203,27 +206,25 @@ line (`line_in_section: 1`), the token with `text: 深`. Its `start` to `end` is
    file is the track's `audio.name`. Each track is its own clip with its own content clock.
 3. Call `opentune_get_notes` with that `clip`, `clock: content`, `from` = token `start` and `to` =
    token `end` (a few tens of ms of margin is fine). If the token has `notes[]`, use those
-   `note_index` values, for example the second note only.
+   `note_index` values, for example the second note only. **0 notes?** An imported clip has none until it is tuned: create them for this range only with `opentune_autotune_range` (`mode: regenerate`, `ranges` with `from_sec` / `to_sec` of the token, `scale: {root: 0, scale: "chromatic"}`, `retune_speed: 0`), then read the notes again. That is an undo step of its own; say so in the report. The clip then has notes for this range only: a later key estimate, phrase list or measurement of the whole clip covers only that.
 4. Call `opentune_edit_notes` with `dry_run: true` first, using the notes from step 3, and check which notes change and by how much.
-5. If the request names the change (word and amount), apply it and report what changed and how to undo it, in the user's terms (see the ground rules of `tuning-workflow`).
+5. If the request names the change (word and amount), apply it and report what changed and how to undo it, in the user's terms (see the ground rules of `opentune-tuning-workflow`).
    Ask first only if the word matches several places or the amount is unclear.
 
 ### Notes for snapping (`--notes`)
 
-`opentune_get_notes` is paginated (100 notes per page by default, at most 200, with a cursor). To
-snap to every note of one clip, call it with `clock: content`, follow the cursor until there is no
-next page, and merge the `notes` of all pages into one array. Save the result with the Write tool
-(for example as `$TEMP/notes.json`) and pass it to `--notes`. `--notes` accepts either one file
-holding the merged array (or one page) or several files, one per page, in any order; notes that
-appear twice are counted once; a warning names a file with no readable notes (check that every
-page was saved). The notes are only used to find times and are never changed by this skill.
+To snap to every note of one clip, call `opentune_get_notes` with `clock: content` and `output_path`, an absolute
+`.json` path in a folder that exists (such as `WORK_DIR/notes.json`). It writes every note of the clip to one file and
+returns the path it used; pass that file to `--notes`. `--notes` also accepts several files, one per saved page, in any
+order; notes that appear twice are counted once, and a warning names a file with no readable notes. The notes are only
+used to find times and are never changed by this skill.
 
 ## Without lyrics
 
 With no lyrics file the skill only recognises. It never rewrites: `lines[].text` is exactly what
 was heard. Read `suspects[]` (Chinese characters that are easy to confuse, such as 的 / 得 / 地,
 and low-confidence units), show the user the recognised text with those spots marked and ask them
-to confirm or correct it. Then run again with the corrected text as `--lyrics-text` (or saved to a file for `--lyrics-file`).
+to confirm or correct it. Then run again with the corrected text, saved in the same way, as `--lyrics-file`.
 
 ## Known limits
 

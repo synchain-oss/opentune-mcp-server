@@ -19,7 +19,7 @@ import { editTiming } from '../../src/tools/timing.js';
 import { type Outcome } from '../../src/tools/registry.js';
 import { tempDir, testContext } from '../support/context.js';
 import { clip, need } from '../support/mock-client.js';
-import * as beatGridModule from '../../plugins/opentune/skills/beat-grid/scripts/beat-grid.mjs';
+import * as beatGridModule from '../../plugins/opentune/skills/opentune-beat-grid/scripts/beat-grid.mjs';
 
 type Json = Record<string, unknown>;
 interface Op {

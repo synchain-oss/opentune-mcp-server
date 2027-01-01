@@ -22,6 +22,25 @@ which has not been verified against a real build. The package version does not c
 
 ### Added
 
+- The four skills and the server work in Codex, Antigravity (agy), DSH and WorkBuddy as in Claude Code. New
+  manifests: `plugins/opentune/.codex-plugin/`, `.antigravity-plugin/`, `mcp_config.json`, `package.json` with
+  `.dsh-plugin/cordis.patch.yml`, and the marketplace files `.agents/plugins/marketplace.json` (Codex) and
+  `.workbuddy-plugin/marketplace.json`. Codex, Antigravity and DSH start the server with `npx -y @synchain/opentune-mcp`.
+  In WorkBuddy AI 5.13.4 the server (Add MCP) and the skills (its skills folder) were tried with a small model on a real
+  OpenTune; its plugin page depends on the account and was not available there. `npm run plugin:build` refuses manifests that disagree.
+- The skills say what to do with a clip that has no notes yet, which is the state of every freshly imported clip. `opentune-beat-grid`
+  gives the average lead or lag of the vocal from the audio alone (new command `lead-lag`), without changing the project. It
+  gives a number only when the parts of the song agree on it, and names both when the audio fits two. `align` names that command
+  when its comparison is not sure, and `timing-plan` warns (`FEW_ONSETS`) when it compared fewer than 8 onsets. `opentune-tuning-workflow` and
+  `opentune-lyrics-timeline` create the notes of the wanted word only, then change them. Found by running small models on a real
+  OpenTune.
+- The description of `opentune_get_notes` names the skill `opentune-beat-grid`, its new name. See
+  `docs/contract-changes/20261231-get-notes-skill-name.md`.
+- `compatibility.json` can name the platforms a build was checked on (`verifiedOn`). This version was run against
+  `synchain-test/v1.8.0-ctl.3` on Windows x64 only: the documents say so, and on macOS `opentune_get_status` and the doctor report that
+  build as listed, not as tested.
+- `opentune-mcp doctor --client` knows `codex`, `agy`, `dsh` and `workbuddy`. It prints how to install the plugin, and then how to
+  register the server alone. See `docs/install.md` and `docs/TROUBLESHOOTING.md` (both languages).
 - Every release says which OpenTune build it goes with. `compatibility.json` (new, at the root) is the one record, a
   list per server version of the OpenTune builds it was checked with (test build tags, upstream commits, official
   releases), each marked verified or "listed, not yet verified against a real build". From it are generated the version
@@ -29,8 +48,8 @@ which has not been verified against a real build. The package version does not c
   unit test and `npm run compat:check` fail when they differ) and the "Works with OpenTune" section at the top of the
   release notes; `release.yml` stops before it builds anything when the version has no record. The records of `0.1.0`
   (`synchain-test/v1.8.0-ctl.1`) and `0.2.0` (`ctl.2`, `ctl.3`) are written from what they shipped with, and the one for
-  this version (`unreleased` until it is released) lists `ctl.2`, `ctl.3` and upstream `standalone` at `86bf698` (built
-  with the control API on), all three not yet verified against this version; a `ctl.1` user gets the warning. A
+  this version (`unreleased` until it is released) lists `ctl.3` (checked on Windows x64), and `ctl.2` and upstream `standalone` at `86bf698` (built
+  with the control API on), these two not yet verified against this version; a `ctl.1` user gets the warning. A
   bundle compares a running build with the record of its own version, and with `unreleased` only when it has none. `docs/RELEASE.md` describes the step.
 - `opentune_get_status` and `opentune-mcp doctor` (new check `OT_BUILD_PAIRING`) report which build is running (`appVersion`,
   `build.commit`, `build.tag`, `buildTag`, read from the discovery file, which nothing confirms: `session.hello` checks
@@ -64,6 +83,14 @@ which has not been verified against a real build. The package version does not c
 
 ### Changed
 
+- The skills no longer depend on one client. They are renamed to `opentune-tuning-workflow`, `opentune-check-results`,
+  `opentune-beat-grid` and `opentune-lyrics-timeline`, because some clients show a skill without the name of its plugin;
+  in Claude Code the commands are now `/opentune:opentune-…`. Script paths are relative to the folder of the skill, the
+  commands work in PowerShell, cmd, bash and zsh, and the scripts take `--home`. Without it, the analyzer and the models
+  go to `~/.opentune-mcp/`, shared by all clients; an earlier install in the data folder of the Claude Code plugin is
+  found and used, unless `OPENTUNE_LYRICS_HOME` or `OPENTUNE_BEATS_HOME` names another folder: these now come first. No skill is longer than what Antigravity loads (24,000 bytes).
+- The skills are stricter where small models guessed: a word of the lyrics is never found by counting notes, and without
+  a timeline the agent asks for a time range.
 - The media folder of a project file is `<file name without extension>_Media` beside the target `.otproj`, instead of
   one `Project_Media` folder that all the project files of a directory shared. OpenTune writes the media files again at
   every save, through a temporary file, so no file stays half written. Save, Save As and `project.saveCopy` all follow

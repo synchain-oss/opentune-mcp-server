@@ -5,7 +5,7 @@ import { readFileSync } from 'node:fs';
 
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
-import type { ClientName } from '../../src/cli/client-config.js';
+import { CLIENTS, type ClientName } from '../../src/cli/client-config.js';
 import { EXIT_USAGE, USAGE, run } from '../../src/cli/run.js';
 import { writeCliStdout } from '../../src/cli/stdout.js';
 import { SERVER_NAME, VERSION } from '../../src/version.js';
@@ -73,7 +73,8 @@ describe('run', () => {
     expect(h.clientConfig.mock.calls).toEqual([['cursor', true]]);
     expect(h.doctor).not.toHaveBeenCalled();
     expect(h.serve).not.toHaveBeenCalled();
-    expect(USAGE).toContain('doctor --client <claude-code|claude-desktop|cursor>');
+    expect(USAGE).toContain('doctor --client <name>');
+    for (const client of CLIENTS) expect(USAGE).toContain(client);
   });
 
   it('reports a usage error on stderr only and exits with the usage code', () => {

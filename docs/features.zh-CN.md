@@ -46,7 +46,7 @@ OpenTune MCP Server (by Synchain) 让 AI 客户端操作 OpenTune 独立版,即�
 | 你可以让 agent 做的事      | 工具与要点                                                                                                                                                                                                                                                                                                                                                                                              | 能否撤销与是否需要你同意                                      |
 | -------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------- |
 | 查看工程                   | `opentune_get_project` 读取工程路径和未保存标记、轨道(音量、静音、独奏)、片段(时间线起止、源文件,以及内容摘要:分析状态、调性、音符数、移调)、当前选中和走带状态。`track_ids` 可以只取部分轨道;`include_history` 会附上撤销与重做历史的栈顶。每个片段带 `clip_revision`,结果带 `arrangement_revision`。                                                                                                  | 只读。                                                        |
-| 列出一个片段的音符         | `opentune_get_notes` 按起点顺序分页列出音符(默认 100 个,最多 200 个)。每个音符有序号、内容时钟上的起止时间(放在时间线上的片段还有时间线时钟)、检测到的与目标的 MIDI 音高、偏差(音分)、回调速度、颤音,以及有声与已修正标记。`from` 与 `to` 按 `clock` 指定的时钟限定范围。`output_path` 把该范围内的全部音符存到一个新的 `.json` 文件(`beat-grid` skill 会读它)。                                        | 不改变 OpenTune。带 `output_path` 时只写一个新文件,绝不覆盖。 |
+| 列出一个片段的音符         | `opentune_get_notes` 按起点顺序分页列出音符(默认 100 个,最多 200 个)。每个音符有序号、内容时钟上的起止时间(放在时间线上的片段还有时间线时钟)、检测到的与目标的 MIDI 音高、偏差(音分)、回调速度、颤音,以及有声与已修正标记。`from` 与 `to` 按 `clock` 指定的时钟限定范围。`output_path` 把该范围内的全部音符存到一个新的 `.json` 文件(`opentune-beat-grid` skill 会读它)。                               | 不改变 OpenTune。带 `output_path` 时只写一个新文件,绝不覆盖。 |
 | 读取片段详情               | `opentune_get_clip_details` 读取时长、调性、移调、音高分析状态与最近一次失败原因、当前声音是否已渲染到最新、时间柄,以及 AUTO 模式(AUTO 按钮会跑哪一种、能跑哪些)。`sections` 可以只取 `key`、`pitch_shift`、`analysis`、`render`、`time_grid` 或 `auto_modes`。                                                                                                                                         | 只读。                                                        |
 | 量一量音符离准确音高有多远 | `opentune_analyze_pitch` 逐音符给出相对目标的偏差,单位音分(正数 = 偏高)。不带 `corrected` 的字段是检测到的音高减目标(修改之前);`corrected*` 字段是修正后的音高减目标(修改之后)。修音之后它们描述的是修正后的目标曲线,不是对渲染音频的重新测量。偏差超过 `threshold_cents`(默认 25)的音符会被标出。`detail` 取 `summary`、`phrases`(静音超过 0.4 秒就分成两句)或 `notes`;`from` 与 `to` 是源音频的秒数。 | 只读。                                                        |
 | 估计一首歌的调性           | `opentune_estimate_key` 可以用人声片段(`clip`),也可以用完整混音或伴奏的 WAV(`mix_path`,绝对路径)。它给出最可能的 5 个调及概率,说明相对大小调(共用同样的 7 个音)分不开的情况,给出整体音高偏移(音分)、随时间变化的局部调,以及 `sections` 里每个时间段(每段至少 2 秒)各自的调,并给出可交给 `opentune_set_clip` 与 `opentune_autotune_range` 的 `recommendation.key`。完整混音或伴奏比单独的人声可靠得多。  | 只读;WAV 只被读取。                                           |
@@ -86,7 +86,7 @@ OpenTune MCP Server (by Synchain) 让 AI 客户端操作 OpenTune 独立版,即�
 | 把一段提前或推后         | `opentune_edit_timing` 的操作 `shift` 把一个范围内(按输出时钟或内容时钟)的时间柄移动 `delta_ms`(负数 = 提前,最大 10,000);时间柄之间的音频会被拉伸或压缩。这不是在时间线上移动片段(见「编排与轨道」)。一次调用最多 64 个操作。 | 每个操作是一个独立的撤销步骤,从最新的开始撤。移不到位的移动会做到允许的最远处,并标记为 `CLAMPED`。 |
 | 移动具体的时间柄         | 操作 `move`(`handle_id`、`output_sec`)。时间柄编号来自这个工具上一次结果里的 `time_grid_handles`。                                                                                                                            | 每个操作一个撤销步骤。                                                                             |
 | 生成最初的时间柄         | 操作 `seed` 生成初始时间柄(一个任务;必须单独调用,可带 `wait_seconds`)。OpenTune 不检测节拍:时间柄的位置由你给出,或由 `seed` 生成。                                                                                            | 不能撤销。                                                                                         |
-| 测节拍并把人声对到拍子上 | `beat-grid` skill(见下)从伴奏或原曲混音测出速度和节拍网格,把人声各音符的起点偏差变成 `opentune_edit_timing` 的 `shift`,每批最多 64 个操作。                                                                                   | 同 `opentune_edit_timing`;skill 会说明如何撤销一批。                                               |
+| 测节拍并把人声对到拍子上 | `opentune-beat-grid` skill(见下)从伴奏或原曲混音测出速度和节拍网格,把人声各音符的起点偏差变成 `opentune_edit_timing` 的 `shift`,每批最多 64 个操作。                                                                          | 同 `opentune_edit_timing`;skill 会说明如何撤销一批。                                               |
 
 ## 编排与轨道
 
@@ -157,12 +157,12 @@ OpenTune 自己没有自动保存,撤销历史也不会存进工程文件。所�
 
 ## 附带技能
 
-Skill 是随插件或扩展一起提供的文字说明。它们不是额外的工具:它们告诉 agent 按什么顺序做、什么时候问你,真正的操作仍然经过上面的工具完成。`tuning-workflow` 和 `check-results` 也可以作为上传的 skill 用在 Claude Desktop 里。`lyrics-timeline` 和 `beat-grid` 要在你的电脑上运行程序,所以只随 Claude Code 插件提供。见 [README 的安装一节](../README.zh-CN.md#安装)。
+Skill 是随插件或扩展一起提供的文字说明。它们不是额外的工具:它们告诉 agent 按什么顺序做、什么时候问你,真正的操作仍然经过上面的工具完成。`opentune-tuning-workflow` 和 `opentune-check-results` 也可以作为上传的 skill 用在 Claude Desktop 里。`opentune-lyrics-timeline` 和 `opentune-beat-grid` 要在你的电脑上运行程序,所以只随插件提供(Claude Code、Codex、Antigravity、DSH、WorkBuddy)。见 [README 的安装一节](../README.zh-CN.md#安装)。
 
-- **`tuning-workflow`** 引导 agent 按固定顺序完成一次修音:检查 OpenTune、导入人声、测修前、定调(用 `opentune_estimate_key`,调性中途变化时按段落分别定)、先用 `dry_run` 再正式修音、测修后、导出并读取峰值。它带着本页的规则:破坏性的步骤先征得同意,每个问题只问一次,先用工具查清楚再来问你,绝不覆盖你的原文件,每一步之后写一个自动副本,每隔几步以及关闭之前提议真正保存。它也涵盖编排、轨道、走带、窗口与设置类工具,以及遇到挡住写操作的对话框或冲突时怎么办。
-- **`check-results`** 用 OpenTune 自己的分析(`opentune_analyze_pitch`,不用外部音高检测)检查修音结果,只有在前后两次的目标是同一种时才比较。检查导出的文件时,它先问你,再把副本导入到一条空轨,不抢走你的选中(`opentune_open_audio`,带 `new_track` 和 `focus: false`);这次导入不能撤销,你可以自己删掉这个副本。改过头就撤销,最后用一两句话汇报。
-- **`lyrics-timeline`** 给一个或多个干声 WAV 里的每个字或词标上起止时间,让「把第一段副歌第一句里的第一个字升高两个半音」这样的请求能找到对应的音符(用 `opentune_get_notes` 或 `opentune_edit_notes`)。支持的语言:普通话、粤语、英语、德语、西班牙语、法语、意大利语、葡萄牙语、俄语、韩语和日语。它在你的电脑上运行;第一次使用要下载 Python 环境和语音模型(约 4.7 GB,有 NVIDIA 显卡时约 10 GB),你同意后才开始。音频不会上传,但歌词和时间轴是文本,agent 会读取,等于进入了对话。对歌声的精度没有测过(对齐器是在说话语音上评估的):起点请按大约 50 到 150 毫秒的误差看待,长音的结尾更粗略。拿不准的地方 agent 会问你。
-- **`beat-grid`** 从**伴奏或原曲混音**(绝不用人声,节拍检测器对人声不可靠)测出一首歌的速度和节拍网格,按段落给出,找出网格相对于你的人声的位置,再把人声各音符的起点变成 `opentune_edit_timing` 的批次,每批最多 64 个 `shift`。它一次应用一批,再重新规划;你明确要求修时间就算同意,否则它先问你。它不会把分段速度写进工程(一个工程只有一个速度)。分析器(`opentune-beats`,MIT)要一次性从它的 GitHub Release 下载,默认模型约 85 到 90 MB(精简版约 13 到 15 MB),你同意后才下载;每个文件都按固定的 SHA-256 校验。如果安装被拒绝或失败,skill 会停下来并说明;只有干声时,它会改为请你提供 BPM、节拍轨或 MIDI 文件。
+- **`opentune-tuning-workflow`** 引导 agent 按固定顺序完成一次修音:检查 OpenTune、导入人声、测修前、定调(用 `opentune_estimate_key`,调性中途变化时按段落分别定)、先用 `dry_run` 再正式修音、测修后、导出并读取峰值。它带着本页的规则:破坏性的步骤先征得同意,每个问题只问一次,先用工具查清楚再来问你,绝不覆盖你的原文件,每一步之后写一个自动副本,每隔几步以及关闭之前提议真正保存。它也涵盖编排、轨道、走带、窗口与设置类工具,以及遇到挡住写操作的对话框或冲突时怎么办。
+- **`opentune-check-results`** 用 OpenTune 自己的分析(`opentune_analyze_pitch`,不用外部音高检测)检查修音结果,只有在前后两次的目标是同一种时才比较。检查导出的文件时,它先问你,再把副本导入到一条空轨,不抢走你的选中(`opentune_open_audio`,带 `new_track` 和 `focus: false`);这次导入不能撤销,你可以自己删掉这个副本。改过头就撤销,最后用一两句话汇报。
+- **`opentune-lyrics-timeline`** 给一个或多个干声 WAV 里的每个字或词标上起止时间,让「把第一段副歌第一句里的第一个字升高两个半音」这样的请求能找到对应的音符(用 `opentune_get_notes` 或 `opentune_edit_notes`)。支持的语言:普通话、粤语、英语、德语、西班牙语、法语、意大利语、葡萄牙语、俄语、韩语和日语。它在你的电脑上运行;第一次使用要下载 Python 环境和语音模型(约 4.7 GB,有 NVIDIA 显卡时约 10 GB),你同意后才开始。音频不会上传,但歌词和时间轴是文本,agent 会读取,等于进入了对话。对歌声的精度没有测过(对齐器是在说话语音上评估的):起点请按大约 50 到 150 毫秒的误差看待,长音的结尾更粗略。拿不准的地方 agent 会问你。
+- **`opentune-beat-grid`** 从**伴奏或原曲混音**(绝不用人声,节拍检测器对人声不可靠)测出一首歌的速度和节拍网格,按段落给出,找出网格相对于你的人声的位置,再把人声各音符的起点变成 `opentune_edit_timing` 的批次,每批最多 64 个 `shift`。它一次应用一批,再重新规划;你明确要求修时间就算同意,否则它先问你。它不会把分段速度写进工程(一个工程只有一个速度)。分析器(`opentune-beats`,MIT)要一次性从它的 GitHub Release 下载,默认模型约 85 到 90 MB(精简版约 13 到 15 MB),你同意后才下载;每个文件都按固定的 SHA-256 校验。如果安装被拒绝或失败,skill 会停下来并说明;只有干声时,它会改为请你提供 BPM、节拍轨或 MIDI 文件。
 
 ## 示例场景
 
@@ -192,7 +192,7 @@ Skill 是随插件或扩展一起提供的文字说明。它们不是额外的�
 ### 把人声对到拍子上
 
 - **你说:**「伴奏在 `C:\Music\backing.wav`。主唱是不是比拍子慢?把偏差超过 30 毫秒的音拉回到拍子上。」
-- **agent 做:** 分析器还没装的话,先请你同意下载;`beat-grid` skill 分析整首伴奏,给出各段落的速度请你确认;`opentune_get_notes`,`clock` 取 `content` 并带 `output_path`;skill 的 `align` 找出网格相对于你的人声的位置;它的 `timing-plan` 先扣掉整体的早晚,再列出仍偏差 30 毫秒以上的音符;片段还没有时间柄时,`opentune_edit_timing` 的 `seed`(agent 会告诉你它不能撤销);然后一批一批地 `opentune_edit_timing` 的 `shift`,每批之后重新读取音符、重新规划。
+- **agent 做:** 分析器还没装的话,先请你同意下载;`opentune-beat-grid` skill 分析整首伴奏,给出各段落的速度请你确认;`opentune_get_notes`,`clock` 取 `content` 并带 `output_path`;skill 的 `align` 找出网格相对于你的人声的位置;它的 `timing-plan` 先扣掉整体的早晚,再列出仍偏差 30 毫秒以上的音符;片段还没有时间柄时,`opentune_edit_timing` 的 `seed`(agent 会告诉你它不能撤销);然后一批一批地 `opentune_edit_timing` 的 `shift`,每批之后重新读取音符、重新规划。
 - **你会看到:** 整体早晚的毫秒数、移动最大的音符及其时间和所在段落、一共做了几轮,以及每一步怎么撤销。
 - **注意:** 测节拍需要伴奏或原曲混音,不能用单独的人声。如果你已经知道偏移量(「把这一段提前 30 毫秒」),agent 直接用 `opentune_edit_timing` 的 `shift`,不需要分析器。时间修改改变的是音节从哪里开始,不是它听起来怎样:修前修后都听一听。
 
@@ -214,7 +214,7 @@ Skill 是随插件或扩展一起提供的文字说明。它们不是额外的�
 
 - **平台。** Windows x64 配合非官方测试版。Apple 芯片的 macOS 配合 macOS 测试版(预发布阶段;未经公证,首次启动需要手动放行,见 [install.md](install.md#macos-apple-silicon))。Intel 的 Mac 与 Linux:不支持(OpenTune 本身没有 Linux 版)。官方 OpenTune 发布版没有控制接口,不能用;VST3/ARA 插件不在范围内。在 WSL 里,服务必须用 Windows 的 Node.js 运行(见 [WSL](../README.zh-CN.md#wsl))。
 - **绘制式编辑。** 绘制、拉伸、拆分或合并音符、逐音符 EQ 和手绘音高曲线都不提供,OpenTune 窗口本身没有的功能也一样不提供。`opentune_edit_notes` 只改已有的音符:它从不新增或删除音符。
-- **OpenTune 里没有歌词、没有段落标记、不检测节拍。** agent 按时间、按乐句(`opentune_analyze_pitch` 的 `detail: phrases`),或者借助 `lyrics-timeline` skill 按歌词来定位,拿不准时会问你。节拍来自 `beat-grid` skill,或来自你给的 BPM、节拍轨或 MIDI 文件。一个工程只有一个速度和一个拍号。
+- **OpenTune 里没有歌词、没有段落标记、不检测节拍。** agent 按时间、按乐句(`opentune_analyze_pitch` 的 `detail: phrases`),或者借助 `opentune-lyrics-timeline` skill 按歌词来定位,拿不准时会问你。节拍来自 `opentune-beat-grid` skill,或来自你给的 BPM、节拍轨或 MIDI 文件。一个工程只有一个速度和一个拍号。
 - **参考对齐已经没有了。** OpenTune 上游已经退役了参考轨和它的 AUTO Ref 按钮。本服务不提供对应的模式(见 [COMPATIBILITY.md](COMPATIBILITY.md#reference-alignment-was-removed))。
 - **有些修改不能撤销。** 导入音频、改片段的调性、时间网格的 `seed`、拆分、合并、删除与复制片段、复制与删除轨道、用 `notesOnly` 替换全部音符、关闭首次引导的欢迎页,以及清空最近工程列表。静音、独奏、音量、颜色、速度、拍号和全局设置没有撤销条目。结果会在第一句话里写明。
 - **混合模式。** OpenTune 的首选项「混合模式」默认开启,修正量中小于 75 音分的部分走 DSP 移调而不是声码器,所以小幅修正可能几乎听不出来。想让小修正也明显生效,可以让 agent 用 `opentune_set_settings`(`processing.hybrid_mode`)把它关掉;它是全局设置,和别的全局设置一样,步骤做完后 agent 会把它恢复为原值,除非你要它保持关闭。见 [Hybrid mode](TROUBLESHOOTING.zh-CN.md#hybrid-mode)。
@@ -222,7 +222,7 @@ Skill 是随插件或扩展一起提供的文字说明。它们不是额外的�
 - **等待。** 长音频的导入、分析、渲染和导出需要时间;工具最多等 30 秒,之后返回一个任务编号去跟进。
 - **导出。** 不给 `path` 的导出会写在源文件旁;该文件夹只读时导出会失败,不会自动换文件夹。导出只有 WAV,而且从不覆盖。
 - **较旧的测试版。** 缺少某个工具所需能力的构建,会让该工具返回 `UNSUPPORTED`。例如早于规范 `1.0.0-rc.8` 的测试版写不了自动副本;这时 agent 会提醒你在想保住成果时保存工程。
-- **要运行程序的 skill。** `lyrics-timeline` 和 `beat-grid` 要在你同意之后才下载程序和模型,在你的电脑上运行,并且只随 Claude Code 插件提供。
+- **要运行程序的 skill。** `opentune-lyrics-timeline` 和 `opentune-beat-grid` 要在你同意之后才下载程序和模型,在你的电脑上运行,并且只随插件提供,Claude Desktop 用的 skill 包里没有。
 
 ## 更多
 

@@ -25,14 +25,14 @@ list may work, but nobody has checked it with that version of the server.
 
 <!-- BEGIN GENERATED compatibility:table (from compatibility.json; run npm run compat:update) -->
 
-| Server                       | OTCP specification    | OpenTune build                                                                                                                           | Verified | Notes                                                                                                        |
-| ---------------------------- | --------------------- | ---------------------------------------------------------------------------------------------------------------------------------------- | -------- | ------------------------------------------------------------------------------------------------------------ |
-| unreleased (this repository) | `1.1.0`, not released | Test build `synchain-test/v1.8.0-ctl.3` (Windows x64, macOS Apple silicon)                                                               | not yet  | Verified with 0.2.0; this version has not been run against a real build yet, re-checked before release.      |
-| unreleased (this repository) | `1.1.0`, not released | Test build `synchain-test/v1.8.0-ctl.2` (Windows x64)                                                                                    | not yet  | Verified with 0.2.0; this version has not been run against a real build yet, re-checked before release.      |
-| unreleased (this repository) | `1.1.0`, not released | Upstream OpenTune, branch `standalone` at `86bf698`, built with the control API switched on (CMake option `OPENTUNE_ENABLE_CONTROL_API`) | not yet  | Described by specification 1.1.0, which was written from this source. Not yet verified against a real build. |
-| 0.2.0                        | `1.0.0-rc.8`          | Test build `synchain-test/v1.8.0-ctl.3` (Windows x64, macOS Apple silicon)                                                               | yes      | The same OpenTune and control interface as ctl.2, with a macOS package added (Apple silicon, not notarized). |
-| 0.2.0                        | `1.0.0-rc.8`          | Test build `synchain-test/v1.8.0-ctl.2` (Windows x64)                                                                                    | yes      | Implements specification 1.0.0-rc.8.                                                                         |
-| 0.1.0                        | `1.0.0-rc.3`          | Test build `synchain-test/v1.8.0-ctl.1` (Windows x64)                                                                                    | yes      | The test build this release was made with. It implements specification 1.0.0-rc.3.                           |
+| Server                       | OTCP specification    | OpenTune build                                                                                                                           | Verified       | Notes                                                                                                                                                                                                           |
+| ---------------------------- | --------------------- | ---------------------------------------------------------------------------------------------------------------------------------------- | -------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| unreleased (this repository) | `1.1.0`, not released | Test build `synchain-test/v1.8.0-ctl.3` (Windows x64, macOS Apple silicon)                                                               | on Windows x64 | End-to-end scenarios and protocol vectors were run. What differs: the points of specification rc.8 described below, and a new project starts at tempo 175 where five vectors expect 120. Not repeated on macOS. |
+| unreleased (this repository) | `1.1.0`, not released | Test build `synchain-test/v1.8.0-ctl.2` (Windows x64)                                                                                    | not yet        | Verified with 0.2.0; this version has not been run against a real build yet, re-checked before release.                                                                                                         |
+| unreleased (this repository) | `1.1.0`, not released | Upstream OpenTune, branch `standalone` at `86bf698`, built with the control API switched on (CMake option `OPENTUNE_ENABLE_CONTROL_API`) | not yet        | Described by specification 1.1.0, which was written from this source. Not yet verified against a real build.                                                                                                    |
+| 0.2.0                        | `1.0.0-rc.8`          | Test build `synchain-test/v1.8.0-ctl.3` (Windows x64, macOS Apple silicon)                                                               | yes            | The same OpenTune and control interface as ctl.2, with a macOS package added (Apple silicon, not notarized).                                                                                                    |
+| 0.2.0                        | `1.0.0-rc.8`          | Test build `synchain-test/v1.8.0-ctl.2` (Windows x64)                                                                                    | yes            | Implements specification 1.0.0-rc.8.                                                                                                                                                                            |
+| 0.1.0                        | `1.0.0-rc.3`          | Test build `synchain-test/v1.8.0-ctl.1` (Windows x64)                                                                                    | yes            | The test build this release was made with. It implements specification 1.0.0-rc.3.                                                                                                                              |
 
 <!-- END GENERATED compatibility:table -->
 
@@ -72,6 +72,9 @@ as far as the text of `rc.8` and the builds show:
   `ASIO_RATE_NOT_RESTORED`. An `rc.8` build says nothing in the first case (read `processing.backend`), and in the
   second a failed restoration of the ASIO sample rate fails `audio.set` with `IO_ERROR(device_open_failed)` and takes
   the switch back.
+- **The tempo of a new project.** `ctl.3` starts a new project at 175 BPM, also with an empty data folder, where five
+  vectors of `transport.set` expect 120. It is a start value of OpenTune and says nothing about the song: the
+  `opentune-beat-grid` skill measures the tempo from the backing track.
 - **`NOT_READY(export_wait_timeout)` for render blocks waiting for a delayed retry.** Only an `rc.9` build waits for
   them before an export and fails the export when they cannot be drained; the text of `rc.8` does not say that an
   export waits for them. The reason itself (analysis or rendering did not settle) exists in both.
@@ -147,12 +150,12 @@ The version alone never identifies a build: every test build reports `1.8.0`, an
 releases reports the version of the next one. A build made from a git checkout reports its commit; one made from a
 source archive reports a commit of 40 zeros and no tag, so it cannot be recognised.
 
-| `pairing.status`      | What it says                                                               | Warning                                                    |
-| --------------------- | -------------------------------------------------------------------------- | ---------------------------------------------------------- |
-| `tested`              | Listed, and this version of the server was run against a real build of it. | No.                                                        |
-| `listed_not_verified` | Listed, but not yet verified against a real build (the column "Verified"). | No; the result says so.                                    |
-| `not_listed`          | The build reports a commit or a tag that is not in the list.               | Yes: `BUILD_NOT_LISTED`; `OT_BUILD_PAIRING` is `warn`.     |
-| `unidentified`        | The build reports neither a commit nor a tag, so it cannot be compared.    | Yes: `BUILD_NOT_IDENTIFIED`; `OT_BUILD_PAIRING` is `warn`. |
+| `pairing.status`      | What it says                                                                                                                   | Warning                                                    |
+| --------------------- | ------------------------------------------------------------------------------------------------------------------------------ | ---------------------------------------------------------- |
+| `tested`              | Listed, and this version of the server was run against a real build of it on the platform you use.                             | No.                                                        |
+| `listed_not_verified` | Listed, but not yet verified against a real build on the platform you use (the column "Verified" names the platforms, if any). | No; the result says so.                                    |
+| `not_listed`          | The build reports a commit or a tag that is not in the list.                                                                   | Yes: `BUILD_NOT_LISTED`; `OT_BUILD_PAIRING` is `warn`.     |
+| `unidentified`        | The build reports neither a commit nor a tag, so it cannot be compared.                                                        | Yes: `BUILD_NOT_IDENTIFIED`; `OT_BUILD_PAIRING` is `warn`. |
 
 It is a warning and never a refusal: the state stays `READY`, every tool works, and each tool reads what the build says
 instead of guessing from a version. The warning is there so that a failure that makes no sense can be traced to the

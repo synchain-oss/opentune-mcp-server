@@ -40,6 +40,11 @@ const CTL3 = {
   build: { commit: '54dbed2552105c18af4de64e957940ae52bc6d45', tag: 'synchain-test/v1.8.0-ctl.3' },
   buildTag: null,
 };
+const CTL2 = {
+  appVersion: '1.8.0',
+  build: { commit: '3d35a246e99db7b6017ebc5bf64713adad63c633', tag: 'synchain-test/v1.8.0-ctl.2' },
+  buildTag: null,
+};
 // What a build of upstream at the listed commit reports: its own version, a commit and no tag, no label.
 const UPSTREAM = {
   appVersion: '1.8.2',
@@ -51,7 +56,11 @@ const UNKNOWN = { appVersion: '1.8.2', build: { commit: '0'.repeat(40), tag: nul
 const OTHER = { appVersion: '1.9.0', build: { commit: 'c'.repeat(40), tag: null }, buildTag: null };
 
 /** A status result over one instance per override, each announced by its own discovery file. */
-async function statusOf(overrides: Record<string, unknown>[], open?: (entry: DiscoveryEntry) => Promise<OtcpSession>) {
+async function statusOf(
+  overrides: Record<string, unknown>[],
+  open?: (entry: DiscoveryEntry) => Promise<OtcpSession>,
+  platform: NodeJS.Platform = process.platform,
+) {
   const t = tempDir();
   cleanup.push(t.remove);
   overrides.forEach((o, i) => {
@@ -80,7 +89,7 @@ async function statusOf(overrides: Record<string, unknown>[], open?: (entry: Dis
   cleanup.push(() => {
     ctx.instances.close();
   });
-  const outcome: Outcome = await getStatus(ctx, undefined);
+  const outcome: Outcome = await getStatus({ ...ctx, platform }, undefined);
   if (!outcome.ok) throw new Error(`expected success, got ${outcome.error.kind}`);
   return outcome.body as unknown as {
     state: string;
@@ -125,10 +134,13 @@ describe('opentune_get_status: the build that is running', () => {
     expect(body.warnings?.map((w) => w.code)).toEqual(['BUILD_NOT_LISTED']);
   });
 
-  it('lists the test builds of the version being prepared as not yet verified; ctl.1 gets the warning', async () => {
-    const ctl3 = await statusOf([CTL3]);
-    expect(ctl3.instances[0]?.pairing).toMatchObject({ status: 'listed_not_verified', record: 'unreleased' });
-    expect(ctl3.warnings).toBeUndefined();
+  it('calls ctl.3 tested on Windows, where the version being prepared was run; ctl.1 gets the warning', async () => {
+    const windows = await statusOf([CTL3], undefined, 'win32');
+    expect(windows.instances[0]?.pairing).toMatchObject({ status: 'tested', record: 'unreleased' });
+    expect(windows.warnings).toBeUndefined();
+    const mac = await statusOf([CTL3], undefined, 'darwin');
+    expect(mac.instances[0]?.pairing).toMatchObject({ status: 'listed_not_verified', record: 'unreleased' });
+    expect(mac.warnings).toBeUndefined();
     const ctl1 = {
       appVersion: '1.8.0',
       build: { commit: 'a050fae3206845bfeacc120eebef7e20c85f35b3', tag: 'synchain-test/v1.8.0-ctl.1' },
@@ -264,9 +276,9 @@ describe('opentune-mcp doctor: OT_BUILD_PAIRING', () => {
     expect(result?.message).toContain('one of the builds this version was checked with');
   });
 
-  it('passes for builds that are listed and not verified, which is all of them for the version being prepared', async () => {
+  it('passes for builds that are listed and not verified', async () => {
     const deps = setup();
-    announce(deps, 301, CTL3);
+    announce(deps, 301, CTL2);
     announce(deps, 302, UPSTREAM);
     const result = await check(deps);
     expect(result?.status).toBe('pass');
@@ -274,6 +286,18 @@ describe('opentune-mcp doctor: OT_BUILD_PAIRING', () => {
     expect(result?.message).toContain('302.json: OpenTune "1.8.2", commit 86bf69880051, tag none');
     expect(result?.message).toContain('not yet verified against a real build');
     expect(result?.message).not.toContain('NOT in the list');
+    expect(result?.message).not.toContain('one of the builds this version was checked with');
+  });
+
+  it('does not call a build checked on a platform where nobody checked it', async () => {
+    // The default folder of macOS below the temporary home folder: an override would have to be a path of the host.
+    const deps = { ...setup(), platform: 'darwin' as const, env: {} };
+    const discovery = path.join(deps.home, 'Library', 'Application Support', 'OpenTune', 'control', 'instances');
+    mkdirSync(discovery, { recursive: true });
+    announce({ discovery }, 301, CTL3);
+    const result = await check(deps);
+    expect(result?.status).toBe('pass');
+    expect(result?.message).toContain('not yet verified against a real build on this platform');
     expect(result?.message).not.toContain('one of the builds this version was checked with');
   });
 

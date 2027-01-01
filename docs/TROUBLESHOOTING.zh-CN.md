@@ -196,7 +196,7 @@ OpenTune 宣告运行中实例的目录必须可读。在带控制接口的 Open
 
 ### Doctor OT_BUILD_PAIRING
 
-把正在运行的 OpenTune 与本版本服务检查过的构建对照(`compatibility.json` 里本服务版本自己的那条记录,版本尚未发布时用 `unreleased` 那条,即 [COMPATIBILITY.md](COMPATIBILITY.md#which-opentune-build-goes-with-which-server)(英文)里的表)。它像 `OT_DISCOVERY_DIR` 一样读取发现文件,所以崩溃的 OpenTune 留下的文件也会列出来;它不启动任何东西。`pass` 且写着 "Not checked" 表示还没有带控制接口的 OpenTune 宣告自己:请先启动它再运行 doctor。每个实例一行,给出该构建报告的版本、提交、标签和发行标签(只显示可打印 ASCII,过长会截断),并说明它是检查过的构建之一、已列出但尚未验证(两者都是 `pass`),还是不在清单里或既没有提交也没有标签(`warn`)。警告不是错误:服务照常与该构建工作,每个工具读的都是构建自己报告的内容。如果出现说不通的失败,请改用清单里的构建;如何识别一个构建见 [Checking the build you run](COMPATIBILITY.md#checking-the-build-you-run)(英文)。
+把正在运行的 OpenTune 与本版本服务检查过的构建对照(`compatibility.json` 里本服务版本自己的那条记录,版本尚未发布时用 `unreleased` 那条,即 [COMPATIBILITY.md](COMPATIBILITY.md#which-opentune-build-goes-with-which-server)(英文)里的表)。它像 `OT_DISCOVERY_DIR` 一样读取发现文件,所以崩溃的 OpenTune 留下的文件也会列出来;它不启动任何东西。`pass` 且写着 "Not checked" 表示还没有带控制接口的 OpenTune 宣告自己:请先启动它再运行 doctor。每个实例一行,给出该构建报告的版本、提交、标签和发行标签(只显示可打印 ASCII,过长会截断),并说明它是检查过的构建之一、已列出但尚未在本平台验证(两者都是 `pass`),还是不在清单里或既没有提交也没有标签(`warn`)。警告不是错误:服务照常与该构建工作,每个工具读的都是构建自己报告的内容。如果出现说不通的失败,请改用清单里的构建;如何识别一个构建见 [Checking the build you run](COMPATIBILITY.md#checking-the-build-you-run)(英文)。
 
 ### Doctor OT_OPENTUNE_PATH
 
@@ -245,6 +245,14 @@ macOS 测试版是 ad-hoc 签名、没有经过公证(notarize)的,所以 Gateke
 
 - 在 PowerShell 里,`claude` 会解析为 npm 生成的 `claude.ps1`,PowerShell 会在程序看到之前吞掉单独的 `--`,于是要注册的命令就丢了。改用 `claude.cmd mcp add …`,`opentune-mcp doctor --client claude-code` 在 Windows 上打印的就是这种写法。在 cmd 以及 macOS、Linux 上,`claude` 可以直接用。
 - `-e`(`--env`)可以接任意多个值,写在它后面的名字会被当成又一个变量。名字(`opentune`)必须放在前面,打印出的命令就是这样写的。
+
+## Skills in Codex, Antigravity and DSH
+
+- **Codex 不用 skill 就直接回答。** Codex 默认只把 skill 的名字给模型看。请运行一次 `codex features disable omit_skill_descriptions`,再开一个新会话;或者在请求里点名 skill(「用 opentune-beat-grid skill」)。
+- **Codex 一关,OpenTune 也关了。** Codex 会结束它的 MCP 服务启动的程序。请自己启动 OpenTune,让 agent 连上去。
+- **`dsh plugin` 因为没有 pnpm 而失败。** DSH 用 pnpm 安装插件:运行 `npm install -g pnpm`,打开新的终端再试。如果提示无法解析 profile bundle,请检查地址有没有加引号,结尾是不是 `&path:/plugins/opentune`。
+- **agent 启动不了 OpenTune**(`NOT_INSTALLED`)。这几个客户端从环境变量里取路径。请为你的用户设置 `OPENTUNE_MCP_OPENTUNE_PATH`,再重启客户端和它所在的终端。
+- **skill 说分析器或模型没装**,可你以前装过。它们放在 `~/.opentune-mcp/beat-grid` 和 `~/.opentune-mcp/lyrics-timeline`。如果你的在别处,把文件夹告诉 agent;脚本用 `--home` 接收它。
 
 ## First launch dialog
 

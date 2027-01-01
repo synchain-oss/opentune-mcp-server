@@ -9,7 +9,7 @@
 import { readdir } from 'node:fs/promises';
 import path from 'node:path';
 
-import { currentRecord, identityOf, pairingFor, type PairingStatus } from '../compat/pairing.js';
+import { currentRecord, identityOf, pairingFor, platformName, type PairingStatus } from '../compat/pairing.js';
 import { resolveDiscoveryDir } from '../discovery/dir.js';
 import { DISCOVERY_FILE_RE, parseDiscoveryFile, readDiscoveryBytes } from '../discovery/file.js';
 import { troubleshootingUrl } from '../errors/next-step.js';
@@ -118,7 +118,7 @@ const shown = (value: string | null): string => (value === null ? 'none' : JSON.
 
 const PAIRING_LINE: Readonly<Record<PairingStatus, string>> = {
   tested: 'one of the builds this version was checked with',
-  listed_not_verified: 'listed for this version, not yet verified against a real build',
+  listed_not_verified: 'listed for this version, not yet verified against a real build on this platform',
   not_listed: 'NOT in the list of builds this version was checked with; it may still work',
   unidentified: 'reports neither a commit nor a tag, so it cannot be compared with the list',
 };
@@ -144,7 +144,7 @@ async function buildPairingCheck(deps: DoctorDeps): Promise<CheckResult> {
     const parsed = bytes === null ? null : parseDiscoveryFile(name, bytes);
     if (!parsed?.ok) continue;
     const identity = identityOf(parsed.entry);
-    const { status } = pairingFor(identity);
+    const { status } = pairingFor(identity, currentRecord(), platformName(deps.platform));
     unlisted ||= status === 'not_listed' || status === 'unidentified';
     const commit = /^0{40}$/.test(identity.commit) ? 'unknown' : identity.commit.slice(0, 12);
     lines.push(

@@ -48,7 +48,7 @@ OTCP capabilities: `read.v1`. OTCP methods: `project.get`.
 
 **Get OpenTune notes**: changes state, not destructive, not idempotent, closed world.
 
-OpenTune (audio vocal pitch editor): lists the notes of one clip in start-time order, a page at a time (default 100, at most 200, fewer when large). Each note has its index, start and end seconds on the content clock and, for a placement, the timeline clock, detected and target MIDI pitch, offset in cents, retune speed (0 natural to 1 mechanical), vibrato and voiced / corrected flags. clock picks the clock of from and to; timeline needs a placement id. output_path saves all notes of the range to a new .json file (for the beat-grid skill) and returns a summary. OpenTune is not changed.
+OpenTune (audio vocal pitch editor): lists the notes of one clip in start-time order, a page at a time (default 100, at most 200, fewer when large). Each note has its index, start and end seconds on the content clock and, for a placement, the timeline clock, detected and target MIDI pitch, offset in cents, retune speed (0 natural to 1 mechanical), vibrato and voiced / corrected flags. clock picks the clock of from and to; timeline needs a placement id. output_path saves all notes of the range to a new .json file (for the opentune-beat-grid skill) and returns a summary. OpenTune is not changed.
 
 OTCP capabilities: `read.v1`. OTCP methods: `content.getNotes`, `project.get`.
 
