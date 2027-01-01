@@ -48,8 +48,8 @@ An OpenTune process started less than 30 seconds ago and has not published its c
 
 OpenTune runs, but without the control API: it was started without `--control-api` (or `OPENTUNE_CONTROL_API=1`), or
 the build has no control API. A process that `opentune_launch` started and that has not announced its control API
-within 30 seconds counts here too. Save your work, quit OpenTune, and start it again with `opentune_launch` (or start
-an API build with the option yourself). `opentune_launch` starts nothing while such a process runs, and this server
+within 30 seconds counts here too. Save your work, quit OpenTune, and start it again with `opentune_launch` (or
+open `OpenTune-AI.cmd` in the folder of the test build yourself; `OpenTune.exe` opened directly has no control API). `opentune_launch` starts nothing while such a process runs, and this server
 never closes OpenTune.
 
 The server finds such a process by its name: `OpenTune.exe` on Windows, `OpenTune` on macOS (the executable inside the
@@ -60,7 +60,8 @@ it and start the test build with `OpenTune-AI.command`, or with `opentune_launch
 ### Status NOT_RUNNING
 
 The configured OpenTune build has the control API, but it is not running. `opentune_launch` starts it (see
-[Starting OpenTune](#starting-opentune)); you can also start it yourself with `--control-api`.
+[Starting OpenTune](#starting-opentune)); you can also start it yourself with
+`OpenTune-AI.cmd` (macOS: `OpenTune-AI.command`) in the folder of the test build, which passes `--control-api`.
 
 With `reason` `launch_exited`, the OpenTune that `opentune_launch` started exited before its control API became
 available. Start it by hand to see what happens, and run `opentune-mcp doctor`. On macOS, a test build that Gatekeeper
@@ -314,7 +315,7 @@ Compares the OpenTune that is running with the builds this version of the server
 discovery files, like `OT_DISCOVERY_DIR`, so a file left behind by an OpenTune that crashed is listed too, and it starts
 nothing. `pass` with "Not checked" means that no OpenTune with the control API has announced itself: start it and run the
 doctor again. A line per instance gives the version, the commit, the tag and the label that the build reports (printable
-ASCII, cut short), and says whether it is one of the builds that were checked, or listed and not yet verified on this platform (both
+ASCII, cut short), and says whether it is one of the builds that were checked, or listed but not checked with this version on this platform (both
 `pass`), or not in the list or without a commit and a tag (`warn`). A warning is not an error: the server keeps working
 with that build, and each tool reads what the build says. If something fails in a way that makes no sense, use a build
 from the list; how a build is recognised is in

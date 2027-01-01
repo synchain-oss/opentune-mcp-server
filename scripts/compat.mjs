@@ -21,8 +21,8 @@
 //   official        { kind, version, tag?, commit?, appVersion?, verified, note }   (tag or commit is required)
 // A running build is recognised by its commit (a prefix of at least 7 hexadecimal digits is enough) or by a tag
 // that equals its `build.tag` or its `buildTag`; the version alone never identifies a build, because a build of
-// the source between two releases reports the version of the next one. `verified: false` means "listed, not yet
-// verified against a real build". `verifiedOn` names the platforms the check was run on when it was not all of
+// the source between two releases reports the version of the next one. `verified: false` means that
+// this version of the server was not checked with the build (an earlier one may have been). `verifiedOn` names the platforms the check was run on when it was not all of
 // `platforms`: the texts then say so, and the check at run time does not call the build tested on the others.
 //
 // Usage: node scripts/compat.mjs update                  rewrites the generated blocks

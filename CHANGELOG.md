@@ -231,8 +231,8 @@ which has not been verified against a real build. The record of the change is
     be reached over the network and run remote code). `minimatch` 10.2.6 to 11.0.25 (GHSA-cf2h-pxjq-68xw,
     GHSA-c859-jr93-m5j4, GHSA-hqmv-qgp3-jx75, GHSA-3924-r96c-gp9w, and GHSA-p9q2-3w37-w9wr, GHSA-49wm-jrhm-7jr8,
     GHSA-2mvf-44v5-7m6v, GHSA-69rp-mmxg-f33g and GHSA-x3pc-7mcg-p4r2, which `npm audit` listed for 11.0.10), with
-    `@isaacs/nonrecursive-glob-match` 1.1.14 and `brace-expansion` 5.1.6; it comes through a new `overrides` entry, because `eslint` and
-    `typescript-eslint` ask for `^10.2` and no 10.x release has the fix. `cross-spawn` 7.0.6 to 7.1.2
+    `@isaacs/nonrecursive-glob-match` 1.1.14 and `brace-expansion` 5.1.6; it is pinned by a new `overrides` entry, which came in
+    when `eslint` and `typescript-eslint` still asked for `^10.2`, where no release has the fix. `cross-spawn` 7.0.6 to 7.1.2
     (GHSA-ghv9-86vm-4v8m, GHSA-m6qr-m48x-3xhh, GHSA-w3gc-668g-rf8f), and `semver` 7.8.5 to 7.8.6 (GHSA-rfgr-cjwv-66j6)
     are transitive and changed in the lockfile only; `ws` 8.22.0 (GHSA-37g9-w4hg-h9qr) is no longer installed. The new `vite`
     brings `rolldown` 1.2.13 to 1.5.1 and an optional, Windows-only `napi-windows-process-start-time`; the new
